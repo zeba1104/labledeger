@@ -4,14 +4,16 @@ import { authenticate } from '../middleware/auth.js';
 
 const router = express.Router();
 
-// GET all audit logs (with filters)
-router.get('/', authenticate, (req, res) => {
-  const { search, action, entityType, user, limit } = req.query;
-  let logs = getCollection('auditLogs');
+const DAY_MS = 86400000;
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+// Shared search / action / entityType / user filters (used by the plain list and the paged list)
+export function applyAuditFilters(logs, { search, action, entityType, user } = {}) {
+  let result = logs;
 
   if (search) {
-    const s = search.toLowerCase();
-    logs = logs.filter(l =>
+    const s = String(search).toLowerCase();
+    result = result.filter(l =>
       l.details?.toLowerCase().includes(s) ||
       l.performedBy?.toLowerCase().includes(s) ||
       l.entityId?.toLowerCase().includes(s) ||
@@ -20,19 +22,103 @@ router.get('/', authenticate, (req, res) => {
   }
 
   if (action) {
-    logs = logs.filter(l => l.action === action);
+    result = result.filter(l => l.action === action);
   }
 
   if (entityType) {
-    logs = logs.filter(l => l.entityType === entityType);
+    result = result.filter(l => l.entityType === entityType);
   }
 
   if (user) {
-    logs = logs.filter(l => l.performedBy?.toLowerCase().includes(user.toLowerCase()));
+    result = result.filter(l => l.performedBy?.toLowerCase().includes(String(user).toLowerCase()));
   }
 
+  return result;
+}
+
+const sortNewestFirst = (logs) => [...logs].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+// Parses a from / to bound. A date-only value (YYYY-MM-DD) covers that whole UTC day, so the
+// range is inclusive by day; a full ISO date-time (the client sends local-day bounds this way) is used as given.
+// Returns undefined when absent, null when invalid.
+export function parseDateBound(value, edge) {
+  if (value === undefined || value === null || value === '') return undefined;
+  const str = String(value).trim();
+  if (DATE_ONLY.test(str)) {
+    const start = Date.parse(`${str}T00:00:00.000Z`);
+    if (Number.isNaN(start)) return null;
+    return edge === 'end' ? start + DAY_MS - 1 : start;
+  }
+  const t = Date.parse(str);
+  return Number.isNaN(t) ? null : t;
+}
+
+function parsePaging(query, defaultLimit, maxLimit) {
+  const rawPage = parseInt(query.page, 10);
+  const rawLimit = parseInt(query.limit, 10);
+  const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, maxLimit) : defaultLimit;
+  return { page, limit };
+}
+
+// The paged audit list: existing filters + actor + from/to -> newest first -> page.
+// Throws { status: 400 } for an unreadable date.
+export function buildAuditPage(allLogs, query) {
+  const { page, limit } = parsePaging(query, 50, 200);
+  const fromTime = parseDateBound(query.from, 'start');
+  const toTime = parseDateBound(query.to, 'end');
+  if (fromTime === null || toTime === null) {
+    const err = new Error(`Invalid ${fromTime === null ? 'from' : 'to'} date. Use an ISO date such as 2026-01-31.`);
+    err.status = 400;
+    throw err;
+  }
+
+  let logs = applyAuditFilters(allLogs, query);
+
+  if (query.actor) {
+    logs = logs.filter(l => l.performedBy === query.actor);
+  }
+
+  if (fromTime !== undefined || toTime !== undefined) {
+    logs = logs.filter(l => {
+      const t = new Date(l.timestamp).getTime();
+      if (Number.isNaN(t)) return false;
+      if (fromTime !== undefined && t < fromTime) return false;
+      if (toTime !== undefined && t > toTime) return false;
+      return true;
+    });
+  }
+
+  logs = sortNewestFirst(logs);
+
+  const total = logs.length;
+  const pages = Math.max(1, Math.ceil(total / limit));
+  const current = Math.min(page, pages); // a page past the end is clamped to the last page
+  const start = (current - 1) * limit;
+
+  const actors = [...new Set(allLogs.map(l => l.performedBy).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
+
+  return { items: logs.slice(start, start + limit), total, page: current, limit, pages, actors };
+}
+
+// GET all audit logs (with filters)
+// Without ?page it returns the plain array as before. With ?page it returns
+// { items, total, page, limit, pages, actors } and also takes actor, from and to.
+router.get('/', authenticate, (req, res) => {
+  if (req.query.page !== undefined) {
+    try {
+      return res.json(buildAuditPage(getCollection('auditLogs'), req.query));
+    } catch (err) {
+      return res.status(err.status || 500).json({ message: err.message });
+    }
+  }
+
+  const { limit } = req.query;
+  let logs = applyAuditFilters(getCollection('auditLogs'), req.query);
+
   // Sort chronologically newest first
-  logs = [...logs].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+  logs = sortNewestFirst(logs);
 
   if (limit) {
     logs = logs.slice(0, parseInt(limit, 10));

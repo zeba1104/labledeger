@@ -1,39 +1,219 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { 
-  Users, 
-  Shield, 
-  UserCheck, 
-  CheckCircle2, 
-  XCircle, 
-  AlertCircle, 
-  Building2, 
-  Calendar,
-  Sparkles,
-  Plus,
+import {
+  MoreHorizontal,
+  Users,
+  Shield,
+  CheckCircle2,
+  AlertCircle,
+  AlertTriangle,
   Mail,
-  Lock,
   X,
   Send,
   UserPlus,
   RefreshCw,
   Copy,
   Check,
+  Minus,
   Eye,
   EyeOff,
   KeyRound,
   Wand2,
-  ArrowLeft
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import {
+  Page,
+  PageHeader,
+  Card,
+  CardHeader,
+  Drawer,
+  Button,
+  IconButton,
+  Field,
+  Input,
+  Select,
+  Alert,
+  RoleBadge,
+  Avatar,
+  EmptyState,
+  LoadingState,
+  SegmentedControl,
+  SearchInput,
+  Tabs,
+  useToast,
+} from '../ui';
+import { formatDate } from '../../lib/statusStyles';
+
+// Who each role is for (column headers of the permissions table)
+const ROLES = [
+  { role: 'Admin', who: 'Lab owner / PI' },
+  { role: 'Researcher', who: 'Scientist running studies' },
+  { role: 'Technician', who: 'Day-to-day lab staff' },
+  { role: 'Viewer', who: 'Supervisor or auditor' },
+];
+
+// What each role can do (mirrors the permission flags in AuthContext)
+const CAPABILITIES = [
+  { label: 'View samples, storage, transfers and audit history', roles: ['Admin', 'Researcher', 'Technician', 'Viewer'] },
+  { label: 'Export reports', roles: ['Admin', 'Researcher', 'Technician', 'Viewer'] },
+  { label: 'Register and edit samples', roles: ['Admin', 'Researcher', 'Technician'] },
+  { label: 'Create transfers and print labels', roles: ['Admin', 'Researcher', 'Technician'] },
+  { label: 'Write experiment notes', roles: ['Admin', 'Researcher'] },
+  { label: 'Delete samples', roles: ['Admin'] },
+  { label: 'Approve transfers', roles: ['Admin'] },
+  { label: 'Manage storage, sample types and ID format', roles: ['Admin'] },
+  { label: 'Manage team and roles', roles: ['Admin'] },
+];
+
+const PASSWORD_MODES = [
+  { value: 'auto', label: 'Generate', icon: Wand2 },
+  { value: 'custom', label: 'Custom', icon: KeyRound },
+];
+
+// Choices in the per-row role menu (same values and labels as the old dropdown)
+const ROLE_OPTIONS = [
+  { value: 'Admin', label: 'Admin (PI / Owner)' },
+  { value: 'Researcher', label: 'Researcher' },
+  { value: 'Technician', label: 'Technician' },
+  { value: 'Viewer', label: 'Viewer / Auditor' },
+];
+
+const PAGE_TABS = [
+  { id: 'members', label: 'Members', icon: Users },
+  { id: 'roles', label: 'Roles and permissions', icon: Shield },
+];
+
+const MENU_WIDTH = 224;
+
+/**
+ * Small popover listing the four roles, anchored to a row's ⋯ button.
+ * Rendered in a portal so the table's scroll container can't clip it.
+ * Escape, Tab, a click outside, scrolling or resizing close it.
+ */
+function RoleMenu({ anchorEl, memberName, currentRole, onSelect, onClose }) {
+  const menuRef = useRef(null);
+  const itemRefs = useRef([]);
+  const [pos, setPos] = useState(null);
+
+  // Position below the trigger, right-aligned; flip above when there's no room
+  useLayoutEffect(() => {
+    if (!anchorEl || !menuRef.current) return;
+    const r = anchorEl.getBoundingClientRect();
+    const h = menuRef.current.offsetHeight;
+    const left = Math.max(8, Math.min(r.right - MENU_WIDTH, window.innerWidth - MENU_WIDTH - 8));
+    const below = r.bottom + 4;
+    const top = below + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 4) : below;
+    setPos({ top, left });
+  }, [anchorEl]);
+
+  // Focus the current role once positioned
+  useEffect(() => {
+    if (!pos) return;
+    const i = Math.max(0, ROLE_OPTIONS.findIndex((o) => o.value === currentRole));
+    itemRefs.current[i]?.focus({ preventScroll: true });
+  }, [pos, currentRole]);
+
+  useEffect(() => {
+    const close = () => onClose(false);
+    const onDown = (e) => {
+      if (menuRef.current?.contains(e.target) || anchorEl?.contains(e.target)) return;
+      onClose(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('touchstart', onDown);
+    window.addEventListener('resize', close);
+    window.addEventListener('scroll', close, true);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('touchstart', onDown);
+      window.removeEventListener('resize', close);
+      window.removeEventListener('scroll', close, true);
+    };
+  }, [anchorEl, onClose]);
+
+  const onKeyDown = (e) => {
+    const items = itemRefs.current.filter(Boolean);
+    const i = items.indexOf(document.activeElement);
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      onClose(true);
+    } else if (e.key === 'Tab') {
+      onClose(false);
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const next = (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+      items[next]?.focus();
+    } else if (e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      items[e.key === 'Home' ? 0 : items.length - 1]?.focus();
+    }
+  };
+
+  return createPortal(
+    <div
+      ref={menuRef}
+      role="menu"
+      aria-label={`Change role for ${memberName}`}
+      onKeyDown={onKeyDown}
+      style={{ top: pos?.top ?? 0, left: pos?.left ?? 0, width: MENU_WIDTH, visibility: pos ? 'visible' : 'hidden' }}
+      className="fixed z-[1200] rounded-xl border border-slate-200 bg-white p-1 shadow-lg animate-fade-in"
+    >
+      <p className="px-2.5 pt-1.5 pb-1 text-xs text-slate-500">Change role</p>
+      {ROLE_OPTIONS.map((o, i) => {
+        const checked = o.value === currentRole;
+        return (
+          <button
+            key={o.value}
+            ref={(el) => (itemRefs.current[i] = el)}
+            type="button"
+            role="menuitemradio"
+            aria-checked={checked}
+            tabIndex={-1}
+            onClick={() => onSelect(o.value)}
+            className={`w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors focus:outline-none focus-visible:bg-slate-100 hover:bg-slate-50 ${
+              checked ? 'font-medium text-slate-900' : 'text-slate-700'
+            }`}
+          >
+            {o.label}
+            {checked && <Check className="w-4 h-4 text-brand-600 flex-shrink-0" aria-hidden="true" />}
+          </button>
+        );
+      })}
+    </div>,
+    document.body
+  );
+}
 
 export default function TeamManagement() {
   const { user: currentUser, permissions } = useAuth();
+  const toast = useToast();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
   const [mailFeedback, setMailFeedback] = useState(null);
+
+  // Layout state
+  const [activeTab, setActiveTab] = useState('members');
+  const [query, setQuery] = useState('');
+  const [roleMenu, setRoleMenu] = useState(null); // { user, anchorEl }
+  const roleMenuRef = useRef(null);
+  roleMenuRef.current = roleMenu;
+
+  const closeRoleMenu = React.useCallback((returnFocus) => {
+    const anchor = roleMenuRef.current?.anchorEl;
+    setRoleMenu(null);
+    if (returnFocus && anchor) anchor.focus({ preventScroll: true });
+  }, []);
+
+  const filteredUsers = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return users;
+    return users.filter((u) =>
+      [u.name, u.email, u.department, u.role].some((v) => (v || '').toLowerCase().includes(q))
+    );
+  }, [users, query]);
 
   // Register Modal state (Admin only)
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -66,11 +246,26 @@ export default function TeamManagement() {
     return generated;
   };
 
-  const handleCopyPassword = () => {
-    if (password) {
-      navigator.clipboard.writeText(password);
+  const handleCopyPassword = async () => {
+    if (!password) return;
+    try {
+      await navigator.clipboard.writeText(password);
       setCopied(true);
+      toast.success('Password copied', 'Paste it somewhere safe or share it with the new member.');
       setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      toast.error('Could not copy the password', 'Select the password and copy it manually.');
+    }
+  };
+
+  const handlePasswordModeChange = (mode) => {
+    if (mode === passwordMode) return;
+    if (mode === 'auto') {
+      setPasswordMode('auto');
+      if (!password) generateRandomPassword();
+    } else {
+      setPasswordMode('custom');
+      setPassword('');
     }
   };
 
@@ -102,17 +297,16 @@ export default function TeamManagement() {
 
   const handleRoleChange = async (userId, newRole) => {
     if (!permissions.canManageTeam) {
-      alert('Access Denied: Only Principal Investigator / Lab Owner (Admin) can modify personnel permissions.');
+      toast.error('You can’t change roles', 'Only the lab admin can change what team members can do.');
       return;
     }
 
     try {
       await api.updateUserRole(userId, newRole);
-      setMessage(`Successfully updated role to ${newRole}`);
-      setTimeout(() => setMessage(''), 3000);
+      toast.success('Role updated', `Role changed to ${newRole}.`);
       fetchUsers();
     } catch (err) {
-      alert('Error updating role: ' + err.message);
+      toast.error('Could not update the role', err.message);
     }
   };
 
@@ -122,18 +316,18 @@ export default function TeamManagement() {
     setMailFeedback(null);
 
     if (!name.trim()) {
-      setAddError('Please provide the full name and title.');
+      setAddError('Enter the member’s full name.');
       return;
     }
     if (!email.trim() || !email.includes('@')) {
-      setAddError('Please provide a valid laboratory email address.');
+      setAddError('Enter a valid email address.');
       return;
     }
 
     let finalPassword = password.trim();
     if (passwordMode === 'custom') {
       if (!finalPassword || finalPassword.length < 6) {
-        setAddError('Please enter a custom password of at least 6 characters.');
+        setAddError('Enter a custom password of at least 6 characters.');
         return;
       }
     } else {
@@ -152,7 +346,7 @@ export default function TeamManagement() {
         password: finalPassword
       });
 
-      setMessage(`✅ ${name} registered as ${role}!`);
+      setMessage(`${name.trim()} was enrolled as ${role}.`);
       setMailFeedback(res.mailStatus);
 
       // Reset form
@@ -162,477 +356,364 @@ export default function TeamManagement() {
       setIsAddModalOpen(false);
       fetchUsers();
     } catch (err) {
-      setAddError(err.message || 'Error registering team member.');
+      setAddError(err.message || 'Could not enroll this member. Try again.');
     } finally {
       setAddLoading(false);
     }
   };
 
-  const roleColors = {
-    Admin: 'bg-red-100 text-red-800 border-red-200',
-    Researcher: 'bg-rose-100 text-rose-800 border-rose-200',
-    Technician: 'bg-amber-100 text-amber-800 border-amber-200',
-    Viewer: 'bg-slate-100 text-slate-800 border-slate-200'
-  };
+  const mailFailed = mailFeedback && mailFeedback.success === false;
+  const customTooShort = passwordMode === 'custom' && password && password.length < 6;
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center space-x-2.5">
-            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
-              Team & Role Governance
-            </h1>
-            <span className="px-2.5 py-0.5 text-xs font-bold rounded-full bg-red-50 text-red-700 border border-red-200/80 shadow-xs">
-              {users.length} Personnel
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Admin exclusively enrolls Technicians, Viewers, and Researchers with automatic email credential dispatch
-          </p>
-        </div>
-
-        {/* Admin Register Action Button */}
-        {permissions.canManageTeam && (
-          <button
-            onClick={handleOpenAddModal}
-            className="btn-shimmer inline-flex items-center px-4 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 shadow-md shadow-red-500/20 hover:shadow-red-500/30 transition-all hover:scale-105 active:scale-95 self-start sm:self-auto"
-          >
-            <UserPlus className="w-4 h-4 mr-1.5" />
-            <span>Enroll Team Member</span>
-          </button>
-        )}
-      </div>
+    <Page>
+      <PageHeader
+        title="Team"
+        count={users.length}
+        description="Everyone who can sign in to this lab, and what each role is allowed to do."
+        actions={
+          permissions.canManageTeam && (
+            <Button variant="primary" icon={UserPlus} onClick={handleOpenAddModal}>
+              Add member
+            </Button>
+          )
+        }
+      />
 
       {message && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-xs text-emerald-800 flex items-start justify-between space-x-2 animate-fade-in shadow-xs">
-          <div className="flex items-center space-x-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-            <div>
-              <span className="font-bold">{message}</span>
-              <p className="text-[11px] text-emerald-700 mt-0.5">
-                Onboarding email containing access URL and credentials was transmitted.
-              </p>
-            </div>
-          </div>
-          <button onClick={() => setMessage('')} className="text-emerald-600 hover:text-emerald-800">
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
+        <Alert
+          tone={mailFailed ? 'warning' : 'success'}
+          icon={mailFailed ? AlertTriangle : CheckCircle2}
+          title={message}
+          action={
+            <button
+              type="button"
+              onClick={() => setMessage('')}
+              className="-mr-1 -mt-0.5 p-1 rounded opacity-70 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70"
+              aria-label="Dismiss"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          }
+        >
+          {mailFailed
+            ? 'The welcome email could not be sent. Share the sign-in details with them directly.'
+            : 'A welcome email with the sign-in link and password was sent to them.'}
+        </Alert>
       )}
 
-      {/* Users Table */}
-      <div className="saas-card rounded-2xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-bold text-slate-900">Enrolled Laboratory Staff</h3>
-            <p className="text-xs text-slate-400">Personnel authorized to interact with cryogenic inventory</p>
-          </div>
-          {!permissions.canManageTeam && (
-            <span className="text-xs text-slate-400 italic">Read-only view for your role ({currentUser?.role})</span>
-          )}
-        </div>
+      <Tabs tabs={PAGE_TABS} value={activeTab} onChange={setActiveTab} />
 
-        {loading && users.length === 0 ? (
-          <div className="p-12 text-center text-slate-500 text-xs">
-            <div className="inline-block w-6 h-6 border-2 border-red-600 border-t-transparent rounded-full animate-spin mb-2" />
-            <p className="font-medium text-slate-600">Loading authorized personnel directory...</p>
+      {activeTab === 'members' ? (
+        <Card padding="none" className="overflow-hidden">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-slate-100">
+            <SearchInput
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onClear={() => setQuery('')}
+              placeholder="Search by name, email, department or role"
+              aria-label="Search members"
+              className="w-full sm:max-w-sm"
+            />
+            {!permissions.canManageTeam && (
+              <span className="text-xs text-slate-500">Read-only for your role ({currentUser?.role})</span>
+            )}
           </div>
-        ) : (
+
+          {loading && users.length === 0 ? (
+            <LoadingState label="Loading team…" />
+          ) : users.length === 0 ? (
+            <EmptyState
+              icon={Users}
+              title="No team members yet"
+              description={permissions.canManageTeam ? 'Add a member to give them access to the lab.' : undefined}
+            />
+          ) : filteredUsers.length === 0 ? (
+            <EmptyState
+              compact
+              icon={Users}
+              title="No members match your search"
+              description="Try a different name, email or role."
+              action={<Button size="sm" onClick={() => setQuery('')}>Clear search</Button>}
+            />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-[13px]">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-100 text-xs font-medium text-slate-500">
+                    <th scope="col" className="py-2.5 px-5 font-medium">Member</th>
+                    <th scope="col" className="py-2.5 px-4 font-medium">Department</th>
+                    <th scope="col" className="py-2.5 px-4 font-medium">Role</th>
+                    <th scope="col" className="py-2.5 px-5 font-medium text-right">Joined</th>
+                    {permissions.canManageTeam && (
+                      <th scope="col" className="py-2.5 pl-2 pr-4 w-12">
+                        <span className="sr-only">Actions</span>
+                      </th>
+                    )}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredUsers.map((u) => {
+                    const menuOpen = roleMenu?.user?._id === u._id;
+                    return (
+                      <tr key={u._id} className="hover:bg-slate-50/60 transition-colors">
+                        <td className="py-3 px-5">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <Avatar name={u.name} />
+                            <div className="min-w-0">
+                              <p className="font-medium text-slate-900 truncate">{u.name}</p>
+                              <p className="text-xs text-slate-500 truncate">{u.email}</p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 text-slate-600 whitespace-nowrap">{u.department || '—'}</td>
+                        <td className="py-3 px-4">
+                          <RoleBadge role={u.role} />
+                        </td>
+                        <td className="py-3 px-5 text-slate-500 text-right whitespace-nowrap tabular-nums">
+                          {formatDate(u.createdAt)}
+                        </td>
+                        {permissions.canManageTeam && (
+                          <td className="py-3 pl-2 pr-4 text-right">
+                            <IconButton
+                              icon={MoreHorizontal}
+                              label={`Change role for ${u.name}`}
+                              aria-haspopup="menu"
+                              aria-expanded={menuOpen}
+                              className={menuOpen ? 'bg-slate-100 text-slate-900' : ''}
+                              onClick={(e) => {
+                                const anchorEl = e.currentTarget;
+                                setRoleMenu(menuOpen ? null : { user: u, anchorEl });
+                              }}
+                            />
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      ) : (
+        <Card padding="none" className="overflow-hidden">
+          <CardHeader
+            title="Roles and permissions"
+            description="Each role sees only the screens and actions that fit its job"
+          />
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-left text-[13px]">
               <thead>
-                <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  <th className="py-3 px-4">Scientist / Staff</th>
-                  <th className="py-3 px-4">Email</th>
-                  <th className="py-3 px-4">Department</th>
-                  <th className="py-3 px-4">Role Assignment</th>
-                  <th className="py-3 px-4">Joined</th>
+                <tr className="bg-slate-50 border-b border-slate-100">
+                  <th scope="col" className="py-2.5 px-5 text-xs font-medium text-slate-500 min-w-[220px]">What they can do</th>
+                  {ROLES.map((r) => (
+                    <th key={r.role} scope="col" className="py-2.5 px-3 text-center align-bottom min-w-[110px]">
+                      <RoleBadge role={r.role} size="sm" />
+                      <span className="block mt-1 text-[11px] font-normal text-slate-500">{r.who}</span>
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {users.map((u) => (
-                  <tr key={u._id} className="hover:bg-slate-50/60 transition-colors">
-                    <td className="py-3 px-4">
-                      <div className="font-bold text-slate-900 flex items-center space-x-2">
-                        <div className="w-7 h-7 rounded-lg bg-red-50 text-red-700 font-bold flex items-center justify-center text-xs">
-                          {u.name[0]}
-                        </div>
-                        <span>{u.name}</span>
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 text-slate-600 font-mono text-[11px]">{u.email}</td>
-                    <td className="py-3 px-4 text-slate-700 font-medium">{u.department}</td>
-                    <td className="py-3 px-4">
-                      {permissions.canManageTeam ? (
-                        <select
-                          value={u.role}
-                          onChange={(e) => handleRoleChange(u._id, e.target.value)}
-                          className={`px-2.5 py-1 rounded-lg text-xs font-bold border focus:outline-none ${roleColors[u.role]}`}
-                        >
-                          <option value="Admin">Admin (PI / Owner)</option>
-                          <option value="Researcher">Researcher</option>
-                          <option value="Technician">Technician</option>
-                          <option value="Viewer">Viewer / Auditor</option>
-                        </select>
-                      ) : (
-                        <span className={`px-2.5 py-1 rounded-lg text-xs font-bold border ${roleColors[u.role]}`}>
-                          {u.role}
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 text-slate-400">
-                      {new Date(u.createdAt).toLocaleDateString()}
-                    </td>
+                {CAPABILITIES.map((cap) => (
+                  <tr key={cap.label}>
+                    <th scope="row" className="py-2.5 px-5 font-normal text-slate-700">{cap.label}</th>
+                    {ROLES.map((r) => {
+                      const allowed = cap.roles.includes(r.role);
+                      return (
+                        <td key={r.role} className="py-2.5 px-3 text-center">
+                          {allowed ? (
+                            <Check className="inline-block w-4 h-4 text-emerald-600" role="img" aria-label="Allowed" />
+                          ) : (
+                            <Minus className="inline-block w-4 h-4 text-slate-300" role="img" aria-label="Not allowed" />
+                          )}
+                        </td>
+                      );
+                    })}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        )}
-      </div>
-
-      {/* Role Permissions Comparison Matrix (Exact matching PDF Page 3) */}
-      <div className="bg-white rounded-2xl p-6 border border-slate-200/90 shadow-xs">
-        <h3 className="text-sm sm:text-base font-bold text-slate-900 mb-1">
-          Role-Based Access Control (RBAC) Specification
-        </h3>
-        <p className="text-xs text-slate-500 mb-4">
-          Four roles use the site, and each sees only the screens and actions that fit its job
-        </p>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border border-slate-200 rounded-xl overflow-hidden">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 font-bold uppercase text-[11px] text-slate-600">
-                <th className="p-3">Role</th>
-                <th className="p-3">Who</th>
-                <th className="p-3 text-emerald-700">Can Do</th>
-                <th className="p-3 text-rose-700">Cannot Do</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200">
-              <tr>
-                <td className="p-3 font-bold text-red-700">Admin</td>
-                <td className="p-3 text-slate-700 font-medium">Lab owner / PI</td>
-                <td className="p-3 text-slate-700">
-                  Manage team and roles, build the storage structure, set sample types and ID format, approve transfers, see everything
-                </td>
-                <td className="p-3 text-slate-400 italic">Nothing is restricted</td>
-              </tr>
-              <tr>
-                <td className="p-3 font-bold text-rose-700">Researcher</td>
-                <td className="p-3 text-slate-700 font-medium">Scientist running studies</td>
-                <td className="p-3 text-slate-700">
-                  Register and edit samples, create transfers, write and edit experiment notes, print QR labels
-                </td>
-                <td className="p-3 text-rose-700 font-medium">
-                  Manage users, change storage structure or settings
-                </td>
-              </tr>
-              <tr>
-                <td className="p-3 font-bold text-amber-700">Technician</td>
-                <td className="p-3 text-slate-700 font-medium">Lab staff handling day-to-day work</td>
-                <td className="p-3 text-slate-700">
-                  Scan QR codes, receive and store samples, update quantity and status, record transfers, print labels
-                </td>
-                <td className="p-3 text-rose-700 font-medium">
-                  Delete samples, edit others' experiment notes, manage users
-                </td>
-              </tr>
-              <tr>
-                <td className="p-3 font-bold text-slate-700">Viewer / Auditor</td>
-                <td className="p-3 text-slate-700 font-medium">Supervisor, reviewer, external auditor</td>
-                <td className="p-3 text-slate-700">
-                  Read samples, storage, transfers, notes; view audit history; export reports
-                </td>
-                <td className="p-3 text-rose-700 font-medium">
-                  Create, edit or delete anything (Strictly Read-Only)
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Admin Personnel Registration Modal (Portaled directly to document.body to cover navbar completely) */}
-      {isAddModalOpen && createPortal(
-        <div className="modal-backdrop overflow-y-auto p-3 sm:p-5 animate-fade-in">
-          <div className="relative modal-shell max-w-xl sm:max-w-2xl w-full animate-modal-pop my-auto">
-            {/* Header Ribbon */}
-            <div className="modal-header-ribbon p-5 sm:p-6 relative flex-shrink-0">
-              <button
-                onClick={() => setIsAddModalOpen(false)}
-                className="absolute top-5 right-5 p-1.5 rounded-full bg-black/10 hover:bg-black/20 text-white/90 hover:text-white hover:rotate-90 transition-all duration-200"
-                title="Close"
-              >
-                <X className="w-5 h-5" />
-              </button>
-              <div className="flex items-center space-x-2 text-xs font-semibold uppercase tracking-wider text-rose-200 mb-1">
-                <UserCheck className="w-4 h-4" />
-                <span>Admin Governance</span>
-              </div>
-              <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">Enroll Team Member</h2>
-              <p className="text-xs text-rose-100 mt-0.5">
-                Register Technician, Researcher, or Viewer with automated credentials email
-              </p>
-            </div>
-
-            {/* Modal Body - Scrollable */}
-            <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-4 text-xs">
-              {addError && (
-                <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-start space-x-2 animate-fade-in shadow-xs">
-                  <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
-                  <span>{addError}</span>
-                </div>
-              )}
-
-              <form id="enroll-member-form" onSubmit={handleRegisterNewMember} className="space-y-4">
-                {/* Row 1: Name and Email */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div>
-                    <label className="block font-bold uppercase tracking-wider text-slate-700 mb-1">
-                      Personnel Full Name *
-                    </label>
-                    <input
-                      type="text"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g. Dr. Alex Morgan"
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600 text-xs transition-colors"
-                      required
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block font-bold uppercase tracking-wider text-slate-700 mb-1">
-                      Laboratory Email Address *
-                    </label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                        <Mail className="w-4 h-4" />
-                      </div>
-                      <input
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="alex.morgan@yopmail.com"
-                        className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600 text-xs transition-colors"
-                        required
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Row 2: Role and Department */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div>
-                    <label className="block font-bold uppercase tracking-wider text-slate-700 mb-1">
-                      Assigned Role *
-                    </label>
-                    <select
-                      value={role}
-                      onChange={(e) => setRole(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600 text-xs transition-colors"
-                    >
-                      <option value="Technician">Technician (Lab Staff)</option>
-                      <option value="Researcher">Researcher (Scientist)</option>
-                      <option value="Viewer">Viewer (Auditor)</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block font-bold uppercase tracking-wider text-slate-700 mb-1">
-                      Department
-                    </label>
-                    <input
-                      type="text"
-                      value={department}
-                      onChange={(e) => setDepartment(e.target.value)}
-                      placeholder="Specimen Biobank"
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600 text-xs transition-colors"
-                    />
-                  </div>
-                </div>
-
-                {/* Row 3: Initial Password Governance */}
-                <div className="bg-slate-50/70 p-3.5 rounded-2xl border border-slate-200/80 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="block font-bold uppercase tracking-wider text-slate-700">
-                      Initial Password *
-                    </label>
-                    {/* Mode Switcher */}
-                    <div className="flex items-center space-x-1 bg-white p-0.5 rounded-lg border border-slate-200 shadow-xs">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPasswordMode('auto');
-                          if (!password) generateRandomPassword();
-                        }}
-                        className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all flex items-center space-x-1 ${
-                          passwordMode === 'auto'
-                            ? 'bg-red-600 text-white shadow-xs'
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                      >
-                        <Wand2 className="w-3 h-3" />
-                        <span>⚡ Auto Pass</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPasswordMode('custom');
-                          setPassword('');
-                        }}
-                        className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all flex items-center space-x-1 ${
-                          passwordMode === 'custom'
-                            ? 'bg-red-600 text-white shadow-xs'
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                      >
-                        <KeyRound className="w-3 h-3" />
-                        <span>✍️ Custom Pass</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {passwordMode === 'auto' ? (
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2">
-                        <div className="relative flex-1">
-                          <input
-                            type={showPassword ? 'text' : 'password'}
-                            value={password}
-                            readOnly
-                            className="w-full px-3 py-2 bg-white border border-red-200 rounded-xl font-mono text-xs font-bold text-slate-800 tracking-wider shadow-inner select-all"
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword(!showPassword)}
-                          className="p-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 shadow-xs transition-colors"
-                          title={showPassword ? 'Hide password' : 'Show password'}
-                        >
-                          {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleCopyPassword}
-                          className={`p-2 rounded-xl border transition-all shadow-xs ${
-                            copied 
-                              ? 'bg-emerald-50 border-emerald-300 text-emerald-700 font-bold' 
-                              : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-600'
-                          }`}
-                          title="Copy Password"
-                        >
-                          {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={generateRandomPassword}
-                          className="inline-flex items-center space-x-1 px-3 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold shadow-xs transition-colors"
-                          title="Generate New Random Password"
-                        >
-                          <RefreshCw className="w-3.5 h-3.5" />
-                          <span className="hidden sm:inline">New Pass</span>
-                        </button>
-                      </div>
-                      <p className="text-[10px] text-slate-400">
-                        {copied ? '✅ Password copied to clipboard!' : 'Random secure password generated. Delivered to user via email.'}
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="space-y-1.5">
-                      <div className="relative">
-                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                          <Lock className="w-4 h-4" />
-                        </div>
-                        <input
-                          type={showPassword ? 'text' : 'password'}
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          placeholder="Type custom secure password (min 6 chars)"
-                          className="w-full pl-9 pr-24 py-2 bg-white border border-slate-200 rounded-xl font-mono focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600 text-xs"
-                          required
-                        />
-                        <div className="absolute inset-y-0 right-0 pr-2 flex items-center space-x-1">
-                          <button
-                            type="button"
-                            onClick={() => setShowPassword(!showPassword)}
-                            className="p-1 rounded text-slate-400 hover:text-slate-600"
-                            title={showPassword ? 'Hide password' : 'Show password'}
-                          >
-                            {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setPasswordMode('auto');
-                              generateRandomPassword();
-                            }}
-                            className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-red-50 text-red-700 hover:bg-red-100 border border-red-200"
-                            title="Switch to Auto Pass"
-                          >
-                            ⚡ Auto
-                          </button>
-                        </div>
-                      </div>
-                      <p className="text-[10px] text-slate-400 flex items-center justify-between">
-                        <span>Will be dispatched to user in their welcome email.</span>
-                        {password && password.length < 6 && (
-                          <span className="text-red-500 font-semibold">Min 6 characters</span>
-                        )}
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                {/* Row 4: Email notice callout */}
-                <div className="p-3 rounded-xl bg-rose-50/80 border border-rose-200/60 flex items-start space-x-2.5 text-[11px] text-rose-900">
-                  <Send className="w-3.5 h-3.5 text-red-600 flex-shrink-0 mt-0.5" />
-                  <span>
-                    <b>Automatic Email Delivery:</b> Upon registration, an official email will be dispatched to <b>{email || 'the recipient'}</b> with portal login URL (<code>http://localhost:3000</code>) and their assigned credentials.
-                  </span>
-                </div>
-              </form>
-            </div>
-
-            {/* Pinned Footer */}
-            <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between flex-shrink-0">
-              <div className="hidden sm:flex items-center space-x-1.5 text-[11px] text-slate-500">
-                <Shield className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Encrypted bcrypt credentials</span>
-              </div>
-              <div className="flex items-center space-x-2 w-full sm:w-auto justify-end">
-                <button
-                  type="button"
-                  onClick={() => setIsAddModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-800 hover:bg-slate-200/60 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  form="enroll-member-form"
-                  disabled={addLoading}
-                  className="btn-shimmer px-5 py-2 rounded-xl text-xs font-bold text-white bg-red-600 hover:bg-red-700 shadow-md shadow-red-500/25 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center space-x-1.5 disabled:opacity-50"
-                >
-                  {addLoading ? (
-                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  ) : (
-                    <>
-                      <Send className="w-3.5 h-3.5" />
-                      <span>Register & Dispatch Email</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>,
-        document.body
+        </Card>
       )}
-    </div>
+
+      {/* Role menu for the open row (Admin only) */}
+      {permissions.canManageTeam && roleMenu && (
+        <RoleMenu
+          anchorEl={roleMenu.anchorEl}
+          memberName={roleMenu.user.name}
+          currentRole={roleMenu.user.role}
+          onClose={closeRoleMenu}
+          onSelect={(newRole) => {
+            const target = roleMenu.user;
+            closeRoleMenu(true);
+            if (newRole !== target.role) handleRoleChange(target._id, newRole);
+          }}
+        />
+      )}
+
+      {/* Enroll member side panel (Admin only) */}
+      <Drawer
+        open={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
+        size="lg"
+        icon={UserPlus}
+        title="Enroll member"
+        description="Add a technician, researcher or viewer. They get their sign-in details by email."
+        footer={
+          <>
+            <span className="hidden sm:inline-flex items-center gap-1.5 mr-auto text-xs text-slate-500">
+              <Shield className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
+              Passwords are stored encrypted
+            </span>
+            <Button variant="secondary" onClick={() => setIsAddModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" form="enroll-member-form" variant="primary" icon={Send} loading={addLoading}>
+              Enroll and email
+            </Button>
+          </>
+        }
+      >
+        <form id="enroll-member-form" onSubmit={handleRegisterNewMember} className="space-y-4">
+          {addError && (
+            <Alert tone="danger" icon={AlertCircle}>
+              {addError}
+            </Alert>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label="Full name" required>
+              <Input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Dr. Alex Morgan"
+                autoComplete="off"
+                required
+                data-autofocus
+              />
+            </Field>
+
+            <Field label="Email" required>
+              <Input
+                type="email"
+                icon={Mail}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="alex.morgan@yopmail.com"
+                autoComplete="off"
+                required
+              />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label="Role" required>
+              <Select value={role} onChange={(e) => setRole(e.target.value)}>
+                <option value="Technician">Technician (lab staff)</option>
+                <option value="Researcher">Researcher (scientist)</option>
+                <option value="Viewer">Viewer (auditor)</option>
+              </Select>
+            </Field>
+
+            <Field label="Department" optional>
+              <Input
+                type="text"
+                value={department}
+                onChange={(e) => setDepartment(e.target.value)}
+                placeholder="Specimen Biobank"
+              />
+            </Field>
+          </div>
+
+          {/* Initial password */}
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <label htmlFor="enroll-member-password" className="text-[13px] font-medium text-slate-700">
+                Initial password
+                <span className="text-danger-600 ml-0.5" aria-hidden="true">*</span>
+              </label>
+              <SegmentedControl
+                size="sm"
+                ariaLabel="Password type"
+                options={PASSWORD_MODES}
+                value={passwordMode}
+                onChange={handlePasswordModeChange}
+              />
+            </div>
+
+            <div className="flex items-center gap-2">
+              <div className="flex-1 min-w-0">
+                {passwordMode === 'auto' ? (
+                  <Input
+                    id="enroll-member-password"
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    readOnly
+                    className="font-mono tracking-wide"
+                    aria-describedby="enroll-member-password-hint"
+                  />
+                ) : (
+                  <Input
+                    id="enroll-member-password"
+                    type={showPassword ? 'text' : 'password'}
+                    icon={KeyRound}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="At least 6 characters"
+                    className="font-mono"
+                    invalid={Boolean(customTooShort)}
+                    aria-invalid={customTooShort ? true : undefined}
+                    aria-describedby="enroll-member-password-hint"
+                    autoComplete="new-password"
+                    required
+                  />
+                )}
+              </div>
+              <IconButton
+                variant="secondary"
+                size="md"
+                icon={showPassword ? EyeOff : Eye}
+                label={showPassword ? 'Hide password' : 'Show password'}
+                onClick={() => setShowPassword(!showPassword)}
+              />
+              {passwordMode === 'auto' && (
+                <>
+                  <IconButton
+                    variant="secondary"
+                    size="md"
+                    icon={copied ? Check : Copy}
+                    label={copied ? 'Copied' : 'Copy password'}
+                    onClick={handleCopyPassword}
+                  />
+                  <Button variant="secondary" icon={RefreshCw} onClick={generateRandomPassword} aria-label="New password">
+                    <span className="hidden sm:inline">New password</span>
+                  </Button>
+                </>
+              )}
+            </div>
+
+            <p
+              id="enroll-member-password-hint"
+              className={`mt-1.5 text-xs ${customTooShort ? 'text-danger-600' : 'text-slate-500'}`}
+            >
+              {passwordMode === 'auto'
+                ? 'A random password is generated and sent to the member by email.'
+                : customTooShort
+                  ? 'Use at least 6 characters.'
+                  : 'This password is sent to the member in their welcome email.'}
+            </p>
+          </div>
+
+          <Alert tone="info" icon={Send}>
+            A welcome email with the sign-in link and password will be sent to{' '}
+            <span className="font-medium">{email || 'the new member'}</span>.
+          </Alert>
+        </form>
+      </Drawer>
+    </Page>
   );
 }

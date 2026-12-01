@@ -1,5 +1,5 @@
 import express from 'express';
-import QRCode from 'qrcode';
+import { generateSampleQr } from '../services/qrService.js';
 import { getCollection, updateCollection } from '../models/dbAdapter.js';
 import { authenticate, authorizeRoles, forbidViewer } from '../middleware/auth.js';
 import { generateSampleId } from '../services/sampleIdService.js';
@@ -8,14 +8,28 @@ import { checkAndNotifyExpiringSamples } from '../services/expiryAlertService.js
 
 const router = express.Router();
 
-// GET all samples (with filters: search, type, status, boxId)
-router.get('/', authenticate, (req, res) => {
-  const { search, type, status, boxId, limit } = req.query;
-  let samples = getCollection('samples');
+// Optional tube / vial size in millilitres (e.g. 2 for a 2 ml cryovial).
+// Returns null when empty or invalid so older samples simply have "not set".
+function parseContainerVolume(value) {
+  if (value === null || value === '' || value === undefined) return null;
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 && n <= 1000 ? Math.round(n * 1000) / 1000 : null;
+}
+
+// Statuses a sample may hold (same order as the client's SAMPLE_STATUSES; also the status sort order)
+export const SAMPLE_STATUS_VALUES = ['Stored', 'In Transit', 'Quarantined', 'Depleted', 'Disposed'];
+const STATUS_RANK = Object.fromEntries(SAMPLE_STATUS_VALUES.map((s, i) => [s, i]));
+
+const BULK_MAX_IDS = 200;
+const DAY_MS = 86400000;
+
+// Shared search / type / status / box filters (used by the plain list and the paged list)
+export function applySampleFilters(samples, { search, type, status, boxId } = {}) {
+  let result = samples;
 
   if (search) {
-    const s = search.toLowerCase();
-    samples = samples.filter(item =>
+    const s = String(search).toLowerCase();
+    result = result.filter(item =>
       item.sampleId?.toLowerCase().includes(s) ||
       item.name?.toLowerCase().includes(s) ||
       item.donorId?.toLowerCase().includes(s) ||
@@ -25,16 +39,116 @@ router.get('/', authenticate, (req, res) => {
   }
 
   if (type) {
-    samples = samples.filter(item => item.type === type);
+    result = result.filter(item => item.type === type);
   }
 
   if (status) {
-    samples = samples.filter(item => item.status === status);
+    result = result.filter(item => item.status === status);
   }
 
   if (boxId) {
-    samples = samples.filter(item => item.storageLocation?.boxId === boxId);
+    result = result.filter(item => item.storageLocation?.boxId === boxId);
   }
+
+  return result;
+}
+
+// Expired, or expiring within `soonDays` calendar days. Same UTC-day maths as the client's getExpiryInfo.
+export function isExpiringOrExpired(expiryDate, now = new Date(), soonDays = 7) {
+  if (!expiryDate) return false;
+  const expiry = new Date(expiryDate);
+  if (Number.isNaN(expiry.getTime())) return false;
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const day = Date.UTC(expiry.getUTCFullYear(), expiry.getUTCMonth(), expiry.getUTCDate());
+  const days = Math.round((day - today) / DAY_MS);
+  return days <= soonDays; // days < 0 is expired, 0..soonDays is expiring soon
+}
+
+export const SAMPLE_VIEWS = ['all', 'expiring', 'in_transit', 'mine'];
+
+function matchesSampleView(view, sample, userName, now) {
+  switch (view) {
+    case 'expiring':
+      return isExpiringOrExpired(sample.expiryDate, now);
+    case 'in_transit':
+      return sample.status === 'In Transit';
+    case 'mine':
+      return Boolean(userName) && sample.registeredBy === userName;
+    default:
+      return true;
+  }
+}
+
+const toTime = (value) => {
+  const t = new Date(value).getTime();
+  return Number.isNaN(t) ? 0 : t;
+};
+
+const SAMPLE_SORTERS = {
+  id: (a, b) => String(a.sampleId || '').localeCompare(String(b.sampleId || ''), undefined, { numeric: true, sensitivity: 'base' }),
+  name: (a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' }),
+  status: (a, b) => (STATUS_RANK[a.status] ?? 99) - (STATUS_RANK[b.status] ?? 99),
+  registered: (a, b) => toTime(a.createdAt) - toTime(b.createdAt),
+};
+
+// Reads ?page=&limit= (page is 1-based). Limit falls back to the default and is capped at max.
+export function parsePaging(query, defaultLimit, maxLimit) {
+  const rawPage = parseInt(query.page, 10);
+  const rawLimit = parseInt(query.limit, 10);
+  const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, maxLimit) : defaultLimit;
+  return { page, limit };
+}
+
+// Slices one page. A page past the end is clamped to the last page, so the response's `page` may differ from the request.
+export function paginate(list, page, limit) {
+  const total = list.length;
+  const pages = Math.max(1, Math.ceil(total / limit));
+  const current = Math.min(page, pages);
+  const start = (current - 1) * limit;
+  return { items: list.slice(start, start + limit), total, page: current, limit, pages };
+}
+
+// The paged registry: filters -> view counts -> view -> sort -> page
+export function buildSamplesPage(allSamples, query, userName, now = new Date()) {
+  const { page, limit } = parsePaging(query, 25, 100);
+  const view = SAMPLE_VIEWS.includes(query.view) ? query.view : 'all';
+  const sortKey = SAMPLE_SORTERS[query.sort] ? query.sort : 'registered';
+  const dir = query.order === 'asc' ? 1 : -1;
+
+  const filtered = applySampleFilters(allSamples, query);
+
+  const viewCounts = { all: 0, expiring: 0, in_transit: 0, mine: 0 };
+  for (const s of filtered) {
+    viewCounts.all += 1;
+    if (matchesSampleView('expiring', s, userName, now)) viewCounts.expiring += 1;
+    if (matchesSampleView('in_transit', s, userName, now)) viewCounts.in_transit += 1;
+    if (matchesSampleView('mine', s, userName, now)) viewCounts.mine += 1;
+  }
+
+  const sorter = SAMPLE_SORTERS[sortKey];
+  const inView = filtered
+    .filter(s => matchesSampleView(view, s, userName, now))
+    .sort((a, b) =>
+      sorter(a, b) * dir ||
+      // Stable tie-break so rows never jump between pages: newest first, then by record ID
+      toTime(b.createdAt) - toTime(a.createdAt) ||
+      String(a._id || '').localeCompare(String(b._id || ''))
+    );
+
+  return { ...paginate(inView, page, limit), viewCounts };
+}
+
+// GET all samples (with filters: search, type, status, boxId)
+// Without ?page it returns the plain array as before. With ?page it returns
+// { items, total, page, limit, pages, viewCounts } and also takes view, sort and order.
+router.get('/', authenticate, (req, res) => {
+  if (req.query.page !== undefined) {
+    return res.json(buildSamplesPage(getCollection('samples'), req.query, req.user?.name));
+  }
+
+  const { limit } = req.query;
+  let samples = applySampleFilters(getCollection('samples'), req.query);
 
   // Sort newest first
   samples = [...samples].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
@@ -44,6 +158,76 @@ router.get('/', authenticate, (req, res) => {
   }
 
   res.json(samples);
+});
+
+// Pure part of the bulk status change: mutates the matching samples in `samples` and reports what happened.
+export function applyBulkStatus(samples, ids, status, nowIso = new Date().toISOString()) {
+  const notFound = [];
+  const changed = []; // { sample, oldData }
+  let unchanged = 0;
+  const seen = new Set();
+
+  for (const rawId of ids) {
+    const id = typeof rawId === 'string' || typeof rawId === 'number' ? String(rawId).trim() : '';
+    const index = id ? samples.findIndex(s => s._id === id || s.sampleId === id) : -1;
+    if (index === -1) {
+      notFound.push(rawId);
+      continue;
+    }
+    if (seen.has(index)) continue; // same sample listed twice (by _id and sampleId, or repeated)
+    seen.add(index);
+
+    const sample = samples[index];
+    if (sample.status === status) {
+      unchanged += 1;
+      continue;
+    }
+    const oldData = { quantity: sample.quantity, status: sample.status };
+    sample.status = status;
+    sample.updatedAt = nowIso;
+    changed.push({ sample, oldData });
+  }
+
+  return { changed, notFound, unchanged };
+}
+
+// POST /api/samples/bulk-status  body: { ids: [...], status }
+// Same roles as the single update (PUT /:id). One audit entry per changed sample.
+router.post('/bulk-status', authenticate, forbidViewer, authorizeRoles('Admin', 'Researcher', 'Technician'), (req, res) => {
+  const { ids, status } = req.body || {};
+
+  if (!Array.isArray(ids) || ids.length === 0) {
+    return res.status(400).json({ message: 'Validation failed: ids must be a non-empty list of sample IDs.' });
+  }
+  if (ids.length > BULK_MAX_IDS) {
+    return res.status(400).json({ message: `Validation failed: at most ${BULK_MAX_IDS} samples can be updated at once.` });
+  }
+  if (!SAMPLE_STATUS_VALUES.includes(status)) {
+    return res.status(400).json({ message: `Validation failed: status must be one of ${SAMPLE_STATUS_VALUES.join(', ')}.` });
+  }
+
+  const samples = getCollection('samples');
+  const { changed, notFound, unchanged } = applyBulkStatus(samples, ids, status);
+
+  if (changed.length > 0) {
+    updateCollection('samples', samples);
+  }
+
+  for (const { sample, oldData } of changed) {
+    logAudit({
+      action: 'UPDATE_SAMPLE',
+      performedBy: req.user.name,
+      performedRole: req.user.role,
+      entityType: 'Sample',
+      entityId: sample.sampleId,
+      details: `${req.user.name} changed status of ${sample.sampleId} to ${sample.status}`,
+      oldData,
+      newData: { quantity: sample.quantity, status: sample.status },
+      ip: req.ip
+    });
+  }
+
+  res.json({ updated: changed.length, notFound, unchanged });
 });
 
 // GET /api/samples/alerts/expiring
@@ -138,7 +322,8 @@ router.post('/', authenticate, forbidViewer, authorizeRoles('Admin', 'Researcher
       storagePath,
       notes,
       customSampleId,
-      expiryDate
+      expiryDate,
+      containerVolumeMl // optional: tube / vial size in ml, used for the 3D fill level
     } = req.body;
 
     // Validations
@@ -178,24 +363,8 @@ router.post('/', authenticate, forbidViewer, authorizeRoles('Admin', 'Researcher
       }
     }
 
-    // Generate QR Code data URL containing instant lookup URL / payload
-    const qrPayload = JSON.stringify({
-      id: sampleId,
-      name,
-      type,
-      loc: storagePath || 'Unassigned',
-      pos: storageLocation?.position || 'N/A'
-    });
-
-    const qrCodeData = await QRCode.toDataURL(qrPayload, {
-      errorCorrectionLevel: 'H',
-      width: 320,
-      margin: 2,
-      color: {
-        dark: '#991B1B', // Lab crimson color
-        light: '#FFFFFF'
-      }
-    });
+    // QR code = direct link to the sample's page (see services/qrService.js)
+    const { qrCodeData, qrUrl } = await generateSampleQr(sampleId);
 
     const newSample = {
       _id: 'SMP-' + Date.now().toString(36).toUpperCase(),
@@ -212,9 +381,11 @@ router.post('/', authenticate, forbidViewer, authorizeRoles('Admin', 'Researcher
       status: 'Stored',
       notes: notes || '',
       expiryDate: expiryDate ? new Date(expiryDate).toISOString() : null,
+      containerVolumeMl: parseContainerVolume(containerVolumeMl),
       registeredBy: req.user.name,
       registeredRole: req.user.role,
       qrCodeData,
+      qrUrl,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
@@ -256,7 +427,10 @@ router.put('/:id', authenticate, forbidViewer, authorizeRoles('Admin', 'Research
 
   const existing = samples[index];
   const oldData = { ...existing };
-  const { name, type, quantity, unit, concentration, donorId, temperatureReq, status, notes, storageLocation, storagePath, expiryDate } = req.body;
+  const { name, type, quantity, unit, concentration, donorId, temperatureReq, status, notes, storageLocation, storagePath, expiryDate, containerVolumeMl } = req.body;
+
+  // Container size is a physical property of the tube; any editor may set it
+  if (containerVolumeMl !== undefined) existing.containerVolumeMl = parseContainerVolume(containerVolumeMl);
 
   // Technician restrictions: Can update quantity, status, notes, but not change name or type if not allowed
   if (req.user.role === 'Technician') {

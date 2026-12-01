@@ -15,7 +15,9 @@ import transferRoutes from './routes/transferRoutes.js';
 import experimentRoutes from './routes/experimentRoutes.js';
 import auditRoutes from './routes/auditRoutes.js';
 import statsRoutes from './routes/statsRoutes.js';
+import searchRoutes from './routes/searchRoutes.js';
 import { initExpiryCron } from './services/expiryAlertService.js';
+import { ensureSampleQrCodes, appBaseUrl } from './services/qrService.js';
 
 dotenv.config();
 
@@ -66,6 +68,14 @@ export async function initDatabase() {
         console.log(`📦 Loaded existing registry: ${data.samples?.length || 0} samples, ${data.storageNodes?.length || 0} storage nodes.`);
       }
 
+      // Keep every sample's QR code pointing at its page on the current app address
+      try {
+        const updated = await ensureSampleQrCodes();
+        if (updated) console.log(`🔗 Updated ${updated} sample QR code(s) to link to ${appBaseUrl()}/samples/<ID>`);
+      } catch (err) {
+        console.warn('QR code refresh skipped:', err.message);
+      }
+
       // Initialize daily node-cron background alert service
       initExpiryCron();
     })();
@@ -92,6 +102,7 @@ app.use('/api/transfers', transferRoutes);
 app.use('/api/experiments', experimentRoutes);
 app.use('/api/audit', auditRoutes);
 app.use('/api/stats', statsRoutes);
+app.use('/api/search', searchRoutes);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {

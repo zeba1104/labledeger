@@ -1,24 +1,38 @@
 import React, { useState, useMemo } from 'react';
-import { 
-  ArrowRightLeft, 
-  FlaskConical, 
-  ShieldCheck, 
-  FileText, 
-  CheckCircle2, 
-  Clock, 
-  MapPin, 
-  User, 
-  ArrowRight, 
-  Plus, 
-  Search, 
-  ArrowUpDown, 
-  Printer, 
-  Calendar,
-  Layers,
+import {
+  ArrowRightLeft,
+  FlaskConical,
+  ShieldCheck,
+  FileText,
+  CheckCircle2,
+  ArrowRight,
+  ArrowUpDown,
+  Printer,
   Thermometer,
-  Shield,
-  ExternalLink
+  Layers,
 } from 'lucide-react';
+import { Badge, Button, FilterChips, SearchInput, Avatar, EmptyState } from '../ui';
+import { TONE_TILE } from '../../lib/statusStyles';
+
+// Node and chip tone for each event category (tones from lib/statusStyles)
+const CATEGORY_TONE = {
+  registration: 'success',
+  transfer: 'warning',
+  checkout: 'purple',
+  return: 'success',
+  experiment: 'purple',
+  audit: 'info',
+};
+
+// Short sentence-case chip labels for each category
+const CATEGORY_LABEL = {
+  registration: 'Registration',
+  transfer: 'Transfer',
+  checkout: 'Check-out',
+  return: 'Return',
+  experiment: 'Experiment',
+  audit: 'Audit',
+};
 
 export default function ChainOfCustodyTimeline({ 
   sample, 
@@ -189,287 +203,213 @@ export default function ChainOfCustodyTimeline({
     });
   }, [unifiedEvents, filterType, searchQuery]);
 
-  // Color mappings
-  const nodeStyles = {
-    emerald: {
-      bg: 'bg-emerald-500',
-      border: 'border-emerald-200',
-      ring: 'ring-emerald-100',
-      badge: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-      light: 'bg-emerald-50/60'
-    },
-    amber: {
-      bg: 'bg-amber-500',
-      border: 'border-amber-200',
-      ring: 'ring-amber-100',
-      badge: 'bg-amber-50 text-amber-800 border-amber-200',
-      light: 'bg-amber-50/60'
-    },
-    rose: {
-      bg: 'bg-rose-500',
-      border: 'border-rose-200',
-      ring: 'ring-rose-100',
-      badge: 'bg-rose-50 text-rose-800 border-rose-200',
-      light: 'bg-rose-50/60'
-    },
-    purple: {
-      bg: 'bg-purple-500',
-      border: 'border-purple-200',
-      ring: 'ring-purple-100',
-      badge: 'bg-purple-50 text-purple-800 border-purple-200',
-      light: 'bg-purple-50/60'
-    },
-    blue: {
-      bg: 'bg-blue-600',
-      border: 'border-blue-200',
-      ring: 'ring-blue-100',
-      badge: 'bg-blue-50 text-blue-800 border-blue-200',
-      light: 'bg-blue-50/60'
-    }
+
+  const filterOptions = [
+    { value: 'all', label: 'All', count: unifiedEvents.length },
+    { value: 'transfer', label: 'Transfers', count: transfers.length },
+    { value: 'experiment', label: 'Experiments', count: experiments.length },
+    { value: 'audit', label: 'Audit', count: auditLogs.length },
+  ];
+
+  const formatEventDate = (value) => {
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return '—';
+    return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}, ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
   };
 
   return (
-    <div className="space-y-6">
-      {/* 1. Ten-Second Auditor Summary Banner */}
-      <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-rose-950 rounded-2xl p-5 sm:p-6 text-white shadow-lg relative overflow-hidden">
-        {/* Subtle background glow */}
-        <div className="absolute top-0 right-0 w-64 h-64 bg-red-500/10 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-4 mb-4">
-          <div>
-            <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-white/15 text-rose-200 border border-white/20 mb-2">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-              <span>FDA 21 CFR Part 11 / GLP Immutable Chain of Custody</span>
+    <div className="space-y-5">
+      {/* 1. Summary */}
+      <div className="bg-white border border-slate-200 rounded-xl p-5">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 mb-4 border-b border-slate-100">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-[15px] font-semibold text-slate-900">Chain of custody</h3>
+              <Badge tone="success" size="sm" icon={ShieldCheck}>Append-only</Badge>
             </div>
-            <h3 className="text-lg sm:text-xl font-extrabold tracking-tight flex items-center space-x-2">
-              <span>{sample.sampleId} &bull; Forensic Life Cycle</span>
-            </h3>
-            <p className="text-xs text-slate-300 mt-0.5">
-              Complete visual history of everyone who has held this specimen and every cryogenic coordinate it has occupied
+            <p className="text-xs text-slate-500 mt-1">
+              Everyone who has held <span className="font-mono">{sample.sampleId}</span> and every location it has been stored in.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {onOpenTransfer && (
-              <button
-                onClick={() => onOpenTransfer(sample)}
-                className="btn-shimmer px-3.5 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs shadow-md shadow-red-500/30 transition-all flex items-center space-x-1.5"
-              >
-                <ArrowRightLeft className="w-3.5 h-3.5" />
-                <span>Move Specimen</span>
-              </button>
-            )}
+          <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
             {onOpenPrint && (
-              <button
-                onClick={() => onOpenPrint([sample])}
-                className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold text-xs transition-all flex items-center space-x-1.5"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>Print QR</span>
-              </button>
+              <Button size="sm" icon={Printer} onClick={() => onOpenPrint([sample])}>
+                Print QR
+              </Button>
+            )}
+            {onOpenTransfer && (
+              <Button size="sm" icon={ArrowRightLeft} onClick={() => onOpenTransfer(sample)}>
+                Move sample
+              </Button>
             )}
           </div>
         </div>
 
-        {/* 4 Key Forensic Summary Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 relative z-10 text-xs">
-          <div className="bg-white/10 backdrop-blur-md rounded-xl p-3 border border-white/10">
-            <span className="text-[10px] text-slate-400 uppercase font-bold block mb-1">Origin Registered</span>
-            <div className="font-extrabold text-white truncate">{sample.registeredBy}</div>
-            <div className="text-[10px] text-rose-300">{sample.registeredRole} &bull; {new Date(sample.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</div>
+        <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="min-w-0 rounded-lg bg-slate-50 border border-slate-100 p-3">
+            <dt className="text-xs text-slate-500">Registered by</dt>
+            <dd className="mt-0.5 text-[13px] font-medium text-slate-900 truncate">{sample.registeredBy}</dd>
+            <dd className="text-xs text-slate-500 truncate">
+              {sample.registeredRole} &middot; {new Date(sample.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+            </dd>
           </div>
 
-          <div className="bg-white/10 backdrop-blur-md rounded-xl p-3 border border-white/10">
-            <span className="text-[10px] text-slate-400 uppercase font-bold block mb-1">Current Custodian</span>
-            <div className="font-extrabold text-white truncate">
+          <div className="min-w-0 rounded-lg bg-slate-50 border border-slate-100 p-3">
+            <dt className="text-xs text-slate-500">Current custodian</dt>
+            <dd className="mt-0.5 text-[13px] font-medium text-slate-900 truncate">
               {transfers.length > 0 ? transfers[0].custodian || transfers[0].movedBy : sample.registeredBy}
-            </div>
-            <div className="text-[10px] text-emerald-300">Authorized Personnel</div>
+            </dd>
+            <dd className="text-xs text-slate-500">Authorised personnel</dd>
           </div>
 
-          <div className="bg-white/10 backdrop-blur-md rounded-xl p-3 border border-white/10">
-            <span className="text-[10px] text-slate-400 uppercase font-bold block mb-1">Current Physical Location</span>
-            <div className="font-extrabold text-white truncate">{sample.storagePath || 'Freezer 2, Box C'}</div>
-            <div className="text-[10px] text-slate-300">{sample.temperatureReq || '-80°C'} preservation</div>
+          <div className="min-w-0 rounded-lg bg-slate-50 border border-slate-100 p-3">
+            <dt className="text-xs text-slate-500">Current location</dt>
+            <dd className="mt-0.5 text-[13px] font-medium text-slate-900 truncate">{sample.storagePath || 'Freezer 2, Box C'}</dd>
+            <dd className="text-xs text-slate-500">{sample.temperatureReq || '-80°C'} storage</dd>
           </div>
 
-          <div className="bg-white/10 backdrop-blur-md rounded-xl p-3 border border-white/10">
-            <span className="text-[10px] text-slate-400 uppercase font-bold block mb-1">Chain Integrity</span>
-            <div className="font-extrabold text-emerald-400 flex items-center space-x-1">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-              <span>100% Verified</span>
-            </div>
-            <div className="text-[10px] text-slate-300">{unifiedEvents.length} Recorded Steps</div>
+          <div className="min-w-0 rounded-lg bg-slate-50 border border-slate-100 p-3">
+            <dt className="text-xs text-slate-500">Chain integrity</dt>
+            <dd className="mt-0.5 text-[13px] font-medium text-emerald-700 flex items-center gap-1">
+              <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true" />
+              <span>All verified</span>
+            </dd>
+            <dd className="text-xs text-slate-500">{unifiedEvents.length} recorded {unifiedEvents.length === 1 ? 'step' : 'steps'}</dd>
           </div>
-        </div>
+        </dl>
       </div>
 
-      {/* 2. Interactive Timeline Toolbar */}
-      <div className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-        <div className="flex items-center space-x-2 overflow-x-auto pb-1 sm:pb-0">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex-shrink-0">Filter:</span>
-          {[
-            { id: 'all', label: `All Events (${unifiedEvents.length})` },
-            { id: 'transfer', label: `Transfers (${transfers.length})` },
-            { id: 'experiment', label: `Assays (${experiments.length})` },
-            { id: 'audit', label: `Audit (${auditLogs.length})` }
-          ].map(f => (
-            <button
-              key={f.id}
-              onClick={() => setFilterType(f.id)}
-              className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all ${
-                filterType === f.id
-                  ? 'bg-red-600 text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
+      {/* 2. Toolbar: filter, search, sort */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+        <FilterChips
+          options={filterOptions}
+          value={filterType}
+          onChange={setFilterType}
+          ariaLabel="Filter timeline events"
+          className="pb-1 md:pb-0"
+        />
 
-        <div className="flex items-center space-x-2">
-          {/* Search inside timeline */}
-          <div className="relative flex-1 sm:w-48">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search timeline..."
-              className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600"
-            />
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
-          </div>
-
-          {/* Sort order toggle */}
-          <button
+        <div className="flex items-center gap-2">
+          <SearchInput
+            size="sm"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onClear={() => setSearchQuery('')}
+            placeholder="Search timeline…"
+            aria-label="Search timeline"
+            className="flex-1 md:w-52"
+          />
+          <Button
+            size="sm"
+            icon={ArrowUpDown}
             onClick={() => setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc')}
-            title="Toggle chronological vs reverse ordering"
-            className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl flex items-center space-x-1.5 transition-colors flex-shrink-0"
+            title="Switch between oldest first and newest first"
+            className="flex-shrink-0"
           >
-            <ArrowUpDown className="w-3.5 h-3.5 text-red-600" />
-            <span>{sortOrder === 'asc' ? 'Story (Oldest First)' : 'Latest First'}</span>
-          </button>
+            {sortOrder === 'asc' ? 'Oldest first' : 'Newest first'}
+          </Button>
         </div>
       </div>
 
-      {/* 3. The Vertical Chain of Custody Timeline */}
-      <div className="relative pl-6 sm:pl-8 space-y-6 before:absolute before:left-3 sm:before:left-4 before:top-4 before:bottom-4 before:w-0.5 before:bg-gradient-to-b before:from-emerald-500 before:via-amber-500 before:to-rose-500">
-        {filteredEvents.length === 0 ? (
-          <div className="bg-white rounded-2xl p-8 text-center text-slate-400 text-xs border border-slate-200">
-            No chain of custody events found matching your filter criteria.
-          </div>
-        ) : (
-          filteredEvents.map((ev, idx) => {
+      {/* 3. Vertical timeline */}
+      {filteredEvents.length === 0 ? (
+        <div className="bg-white border border-slate-200 rounded-xl">
+          <EmptyState
+            compact
+            icon={Layers}
+            title="No matching events"
+            description="Try another filter or clear the search."
+          />
+        </div>
+      ) : (
+        <ol className="relative space-y-4">
+          {/* The line */}
+          <span className="absolute left-[13px] top-3 bottom-3 w-px bg-slate-200" aria-hidden="true" />
+
+          {filteredEvents.map((ev) => {
             const Icon = ev.icon || ArrowRightLeft;
-            const style = nodeStyles[ev.colorClass] || nodeStyles.amber;
-            const isFirst = idx === 0;
-            const isLast = idx === filteredEvents.length - 1;
+            const tone = CATEGORY_TONE[ev.category] || 'neutral';
 
             return (
-              <div key={ev.id} className="relative group">
-                {/* Visual Timeline Node */}
-                <div className={`absolute -left-6 sm:-left-8 top-1.5 w-6 h-6 sm:w-8 sm:h-8 rounded-full ${style.bg} border-2 border-white shadow-md flex items-center justify-center text-white ring-4 ${style.ring} group-hover:scale-110 transition-transform duration-200 z-10`}>
-                  <Icon className="w-3 h-3 sm:w-4 sm:h-4" />
-                </div>
+              <li key={ev.id} className="relative pl-10">
+                {/* Node */}
+                <span
+                  className={`absolute left-0 top-3 w-7 h-7 rounded-full border-2 border-white flex items-center justify-center ${TONE_TILE[tone]}`}
+                  aria-hidden="true"
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                </span>
 
-                {/* Event Card */}
-                <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 hover:border-red-300 shadow-xs hover:shadow-md transition-all space-y-3">
-                  {/* Top metadata line: Date + Actor + Category Pill */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
-                    <div className="flex items-center space-x-2">
-                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border ${style.badge}`}>
-                        {ev.typeLabel}
-                      </span>
-                      <span className="text-slate-400 font-mono text-xs flex items-center space-x-1">
-                        <Calendar className="w-3 h-3" />
-                        <span>
-                          {new Date(ev.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
-                        </span>
-                        <span className="text-slate-300">&bull;</span>
-                        <Clock className="w-3 h-3" />
-                        <span>
-                          {new Date(ev.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </span>
-                      </span>
-                    </div>
-
-                    <div className="flex items-center space-x-1.5">
-                      <div className="w-5 h-5 rounded-md bg-slate-100 text-slate-700 flex items-center justify-center font-bold text-[10px]">
-                        {ev.actor ? ev.actor[0] : 'U'}
+                {/* Event card */}
+                <div className="bg-white border border-slate-200 rounded-xl">
+                  <div className="p-4 space-y-3">
+                    {/* Category, date and actor */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge tone={tone} size="sm">{CATEGORY_LABEL[ev.category] || ev.typeLabel}</Badge>
+                        <span className="text-xs text-slate-500 tabular-nums">{formatEventDate(ev.date)}</span>
                       </div>
-                      <span className="font-bold text-slate-900 text-xs">{ev.actor}</span>
-                      <span className="text-[10px] text-slate-500 font-semibold bg-slate-100 px-1.5 py-0.5 rounded">
-                        {ev.role}
-                      </span>
-                    </div>
-                  </div>
 
-                  {/* Primary Narrative Headline (Matches user's exact specification) */}
-                  <div className="p-3 rounded-xl bg-slate-50/80 border border-slate-200/80 text-xs">
-                    <p className="font-bold text-slate-900 text-sm leading-relaxed">
-                      {ev.headline}
-                    </p>
-                  </div>
-
-                  {/* Location & Custody Route Details */}
-                  {ev.fromLocation && ev.toLocation && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                      <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                        <span className="text-[10px] text-slate-400 uppercase font-bold block mb-0.5">Source Coordinate:</span>
-                        <span className="text-slate-600 line-through truncate block">{ev.fromLocation}</span>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-rose-50/60 border border-rose-100">
-                        <span className="text-[10px] text-red-600 uppercase font-bold block mb-0.5">Destination Coordinate:</span>
-                        <span className="text-red-900 font-bold truncate block">{ev.toLocation}</span>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Avatar name={ev.actor} size="sm" />
+                        <span className="text-[13px] font-medium text-slate-900 truncate">{ev.actor}</span>
+                        {ev.role && <span className="text-xs text-slate-500 whitespace-nowrap">{ev.role}</span>}
                       </div>
                     </div>
-                  )}
 
-                  {/* Custodian & Stated Reason */}
-                  <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px] text-slate-500">
-                    <div>
-                      <span className="font-semibold text-slate-700">Designated Custodian:</span>{' '}
-                      <span className="font-bold text-slate-900">{ev.custodian || ev.actor}</span>
-                    </div>
-                    {ev.reason && (
-                      <div className="text-slate-500 italic truncate max-w-sm">
-                        Reason: "{ev.reason}"
+                    {/* Headline */}
+                    <p className="text-[13px] font-medium text-slate-900 leading-relaxed">{ev.headline}</p>
+
+                    {/* Route */}
+                    {ev.fromLocation && ev.toLocation && (
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-slate-50 border border-slate-100 px-3 py-2 text-xs">
+                        <span className="text-slate-500">{ev.fromLocation}</span>
+                        <ArrowRight className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" aria-hidden="true" />
+                        <span className="font-medium text-slate-900">{ev.toLocation}</span>
                       </div>
                     )}
+
+                    {/* Custodian and reason */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs text-slate-500">
+                      <div>
+                        Custodian <span className="font-medium text-slate-700">{ev.custodian || ev.actor}</span>
+                      </div>
+                      {ev.reason && (
+                        <div className="italic truncate sm:max-w-sm" title={ev.reason}>
+                          &ldquo;{ev.reason}&rdquo;
+                        </div>
+                      )}
+                    </div>
                   </div>
 
-                  {/* GLP Audit Signature Verification */}
-                  <div className="flex items-center justify-between text-[10px] text-slate-400 bg-slate-50/60 -mx-4 -mb-4 sm:-mx-5 sm:-mb-5 p-2 px-4 sm:px-5 rounded-b-2xl border-t border-slate-100 font-mono">
-                    <div className="flex items-center space-x-1.5 text-emerald-700 font-semibold">
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>Audit Record ID: {ev.auditId}</span>
-                    </div>
-                    <span>GLP Signed &bull; Immutable</span>
+                  {/* Audit record */}
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2 border-t border-slate-100 text-[11px] text-slate-500">
+                    <span className="flex items-center gap-1.5 min-w-0">
+                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" aria-hidden="true" />
+                      <span className="font-mono truncate">{ev.auditId}</span>
+                    </span>
+                    <span>Signed &middot; immutable</span>
                   </div>
                 </div>
-              </div>
+              </li>
             );
-          })
-        )}
-      </div>
+          })}
+        </ol>
+      )}
 
-      {/* 4. Bottom Milestone Ribbon */}
-      <div className="p-4 rounded-2xl bg-slate-100 border border-slate-200/90 text-center text-xs text-slate-600 flex flex-col sm:flex-row items-center justify-between gap-2">
-        <div className="flex items-center space-x-2">
-          <Thermometer className="w-4 h-4 text-blue-600 animate-pulse" />
-          <span className="font-bold text-slate-800">Active Cold-Chain Storage:</span>
-          <span>{sample.storagePath || 'Freezer 2, Box C'} ({sample.temperatureReq || '-80°C'})</span>
+      {/* 4. Current storage */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 text-xs text-slate-600">
+        <div className="flex items-center gap-2 min-w-0">
+          <Thermometer className="w-4 h-4 text-slate-400 flex-shrink-0" aria-hidden="true" />
+          <span className="font-medium text-slate-800 flex-shrink-0">Stored at</span>
+          <span className="truncate">{sample.storagePath || 'Freezer 2, Box C'} ({sample.temperatureReq || '-80°C'})</span>
         </div>
 
         {onOpenTransfer && (
-          <button
-            onClick={() => onOpenTransfer(sample)}
-            className="text-xs font-bold text-red-700 hover:text-red-800 flex items-center space-x-1 hover:underline"
-          >
-            <span>Record Next Specimen Transfer</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+          <Button variant="link" iconRight={ArrowRight} onClick={() => onOpenTransfer(sample)} className="text-xs self-start sm:self-auto">
+            Record next transfer
+          </Button>
         )}
       </div>
     </div>

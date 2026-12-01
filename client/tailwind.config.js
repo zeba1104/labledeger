@@ -1,38 +1,58 @@
+import defaultColors from 'tailwindcss/colors';
+
+// Every colour family resolves to a CSS variable from src/styles/palette.css,
+// so light/dark theming happens in one place. Values are "R G B" triplets,
+// which keeps Tailwind opacity modifiers (bg-brand-500/20) working.
+const STOPS = ['50', '100', '200', '300', '400', '500', '600', '700', '800', '900', '950'];
+const ramp = (name) =>
+  Object.fromEntries(STOPS.map((s) => [s, `rgb(var(--c-${name}-${s}) / <alpha-value>)`]));
+
+const brand = ramp('brand');
+const danger = ramp('danger');
+const neutral = ramp('neutral');
+
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: ['selector', '[data-theme="dark"]'],
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['var(--font-sans)'],
+        mono: ['var(--font-mono)'],
+      },
       colors: {
-        labred: {
-          50: '#fff1f2',
-          100: '#ffe4e6',
-          200: '#fecdd3',
-          300: '#fda4af',
-          400: '#fb7185',
-          500: '#f43f5e',
-          600: '#e11d48',
-          700: '#be123c',
-          800: '#9f1239',
-          900: '#881337',
-          950: '#4c0519',
-        },
-        clinical: {
-          50: '#f8fafc',
-          100: '#f1f5f9',
-          200: '#e2e8f0',
-          300: '#cbd5e1',
-          400: '#94a3b8',
-          500: '#64748b',
-          600: '#475569',
-          700: '#334155',
-          800: '#1e293b',
-          900: '#0f172a',
-          950: '#020617',
-        }
+        // Semantic families (preferred for new code)
+        brand,
+        danger,
+        neutral,
+        // Fixed dark ink for surfaces that stay dark in both themes (camera view, tooltips)
+        ink: defaultColors.slate,
+
+        // Legacy names: red is the crimson brand, rose its secondary accent
+        // (same values as labledeger.vercel.app); slate/gray follow the active theme.
+        red: brand,
+        rose: ramp('rose'),
+        labred: ramp('rose'),
+        slate: neutral,
+        gray: neutral,
+        clinical: neutral,
+
+        // Status hues with dark-mode variants
+        emerald: ramp('emerald'),
+        amber: ramp('amber'),
+        blue: ramp('blue'),
+        purple: ramp('purple'),
+        cyan: ramp('cyan'),
+        sky: ramp('sky'),
+        indigo: ramp('indigo'),
+
+        // Semantic surfaces
+        canvas: 'var(--canvas)',
+        surface: 'var(--surface)',
       },
       animation: {
         'scan': 'scanner 2.5s ease-in-out infinite',
@@ -94,8 +114,8 @@ export default {
           '75%, 100%': { transform: 'scale(2)', opacity: '0' },
         },
         glowPulse: {
-          '0%, 100%': { boxShadow: '0 0 15px rgba(225, 29, 72, 0.25)' },
-          '50%': { boxShadow: '0 0 30px rgba(225, 29, 72, 0.55)' },
+          '0%, 100%': { boxShadow: '0 0 15px rgb(var(--c-brand-500) / 0.25)' },
+          '50%': { boxShadow: '0 0 30px rgb(var(--c-brand-500) / 0.45)' },
         },
         gradientShift: {
           '0%, 100%': { backgroundPosition: '0% 50%' },

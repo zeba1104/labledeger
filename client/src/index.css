@@ -4,6 +4,13 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ========================================================
+   BASE
+   Colours, spacing, radii, shadows and motion come from
+   styles/tokens.css + styles/palette.css. Components use
+   Tailwind classes and the shared ui/ building blocks;
+   this file only holds what Tailwind can't express.
+   ======================================================== */
 @layer base {
   body {
     font-family: var(--font-sans);
@@ -11,32 +18,35 @@
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
     color: var(--text);
-    background-color: var(--surface-2);
+    background-color: var(--canvas);
   }
   code, pre, .font-mono {
     font-family: var(--font-mono);
   }
 }
 
-/* Glassmorphism & SaaS Elevation Utilities Powered by Design Tokens */
+/* ========================================================
+   APP CHROME
+   ======================================================== */
+
+/* Sticky top bar (signed-in app) */
 .glass-nav {
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--surface-glass);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border-bottom: 1px solid var(--border);
   z-index: var(--z-sticky);
 }
 
-/* Scroll-aware Public Header */
+/* Scroll-aware header (public landing page) */
 .public-header {
   transition: padding var(--dur-base) var(--ease-standard),
               background-color var(--dur-base) var(--ease-standard),
               border-color var(--dur-base) var(--ease-standard),
-              box-shadow var(--dur-base) var(--ease-standard),
-              backdrop-filter var(--dur-base) var(--ease-standard);
+              box-shadow var(--dur-base) var(--ease-standard);
 }
 .public-header[data-scrolled="true"] {
-  background: rgba(255, 255, 255, 0.85);
+  background: var(--surface-glass);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
@@ -52,7 +62,14 @@
   padding-bottom: 1.25rem;
 }
 
-/* Accessible Mobile Drawer Transition */
+/* Desktop sidebar */
+.sidebar-container {
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  z-index: var(--z-sticky);
+}
+
+/* Mobile navigation drawers */
 .drawer-backdrop {
   transition: opacity var(--dur-base) var(--ease-standard);
 }
@@ -60,306 +77,187 @@
   transition: transform var(--dur-base) var(--ease-out);
 }
 
-/* Popover Menu Animation & Elevation */
+/* Account menu popover */
 .popover-menu {
   animation: popoverFadeRise 120ms var(--ease-out) forwards;
   box-shadow: var(--shadow-lg);
   border-radius: var(--radius-lg);
   border: 1px solid var(--border);
 }
-
 @keyframes popoverFadeRise {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
+/* Custom scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--surface-subtle); }
+::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: var(--radius-full); }
+::-webkit-scrollbar-thumb:hover { background: var(--text-subtle); }
+
+/* ========================================================
+   MOTION HELPERS
+   ======================================================== */
+
+/* View switch fade */
+@keyframes pageEnter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-page-enter {
+  animation: pageEnter var(--dur-base) var(--ease-out) forwards;
+}
+
+/* Loading placeholders */
+@keyframes shimmerSweep {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgb(var(--c-neutral-100)) 25%,
+    rgb(var(--c-neutral-200)) 50%,
+    rgb(var(--c-neutral-100)) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmerSweep 1.6s infinite linear;
+}
+
+/* Progress bars grow smoothly */
+.stage-progress-fill {
+  transition: width 600ms var(--ease-out);
+}
+
+/* Registry: expanded row details */
+@keyframes expandRowReveal {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.expandable-row-panel {
+  animation: expandRowReveal var(--dur-fast) var(--ease-out) forwards;
+}
+
+/* Registry: status board column while a card is dragged over it */
+.kanban-column-drop {
+  border-color: var(--brand-400) !important;
+  background-color: rgb(var(--c-brand-50) / 0.7) !important;
+  box-shadow: inset 0 0 0 2px rgb(var(--c-brand-500) / 0.2);
+}
+
+/* QR scanner: scanning line inside the camera viewfinder */
+@keyframes laserSweep {
+  0% { top: 0%; opacity: 0.8; }
+  50% { top: 92%; opacity: 1; }
+  100% { top: 0%; opacity: 0.8; }
+}
+.animate-laser {
+  animation: laserSweep 2s infinite ease-in-out;
+}
+
+/* ========================================================
+   DARK THEME BRIDGES
+   Components use bg-white / border-white for card surfaces.
+   In dark mode those map to the dark surface so every view
+   follows the theme. Low-alpha white washes (bg-white/10, /20)
+   are left alone.
+   ======================================================== */
+:root[data-theme="dark"] .bg-white { background-color: var(--surface); }
+:root[data-theme="dark"] .bg-white\/95,
+:root[data-theme="dark"] .bg-white\/90,
+:root[data-theme="dark"] .bg-white\/80 { background-color: var(--surface-glass); }
+:root[data-theme="dark"] .hover\:bg-white:hover { background-color: var(--surface-raised); }
+:root[data-theme="dark"] .border-white { border-color: var(--surface); }
+:root[data-theme="dark"] .from-white { --tw-gradient-from: var(--surface) var(--tw-gradient-from-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+:root[data-theme="dark"] .to-white { --tw-gradient-to: var(--surface) var(--tw-gradient-to-position); }
+:root[data-theme="dark"] .via-white { --tw-gradient-stops: var(--tw-gradient-from), var(--surface) var(--tw-gradient-via-position), var(--tw-gradient-to); }
+/* QR codes need a light quiet zone to scan */
+:root[data-theme="dark"] img[alt*="QR"] { background: #ffffff; }
+
+/* ========================================================
+   THEME SWITCH TRANSITION
+   With the View Transitions API, the new theme is revealed by a
+   circle growing from the toggle button (see ThemeContext).
+   Without it, colours cross-fade via the .theme-fading class.
+   ======================================================== */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }
+
+html.theme-fading,
+html.theme-fading *,
+html.theme-fading *::before,
+html.theme-fading *::after {
+  transition: background-color var(--dur-slow) var(--ease-standard),
+              border-color var(--dur-slow) var(--ease-standard),
+              color var(--dur-slow) var(--ease-standard),
+              fill var(--dur-slow) var(--ease-standard),
+              box-shadow var(--dur-slow) var(--ease-standard) !important;
+  transition-delay: 0s !important;
+}
+
+/* Theme toggle: sliding knob with sun / moon that spin as they swap */
+.theme-toggle {
+  position: relative;
+  width: 3.25rem;
+  height: 1.75rem;
+  border-radius: var(--radius-full);
+  background: rgb(var(--c-neutral-100));
+  border: 1px solid var(--border);
+  transition: background-color var(--dur-slow) var(--ease-theme), border-color var(--dur-slow) var(--ease-theme);
+  flex-shrink: 0;
+}
+.theme-toggle:hover { border-color: var(--border-strong); }
+.theme-toggle:focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(var(--c-neutral-400) / 0.45); }
+.theme-toggle[data-on="true"] { background: rgb(var(--c-brand-100)); border-color: rgb(var(--c-brand-200)); }
+.theme-toggle__knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: var(--radius-full);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-sm);
+  display: grid;
+  place-items: center;
+  transition: transform var(--dur-slow) var(--ease-spring);
+}
+.theme-toggle[data-on="true"] .theme-toggle__knob { transform: translateX(1.5rem); }
+.theme-toggle__icon {
+  grid-area: 1 / 1;
+  width: 0.875rem;
+  height: 0.875rem;
+  transition: transform var(--dur-slow) var(--ease-spring), opacity var(--dur-base) ease;
+}
+.theme-toggle__sun { color: rgb(var(--c-amber-500)); }
+.theme-toggle__moon { color: rgb(var(--c-brand-600)); opacity: 0; transform: rotate(-90deg) scale(0.4); }
+.theme-toggle[data-on="true"] .theme-toggle__sun { opacity: 0; transform: rotate(90deg) scale(0.4); }
+.theme-toggle[data-on="true"] .theme-toggle__moon { opacity: 1; transform: rotate(0) scale(1); }
+
+/* ========================================================
+   REDUCED MOTION
+   Applies to every animation and transition in the app,
+   including Tailwind's animate-* utilities.
+   ======================================================== */
 @media (prefers-reduced-motion: reduce) {
-  .public-header,
-  .drawer-backdrop,
-  .drawer-panel,
-  .popover-menu,
-  .sidebar-container,
-  .sidebar-nav-item,
-  .modal-shell,
-  .animate-hero-eyebrow,
-  .animate-hero-headline,
-  .animate-hero-subhead,
-  .animate-hero-cta,
-  .animate-hero-motif,
-  .animate-orb-1,
-  .animate-orb-2,
-  .animate-motif-float,
-  .hero-cta-btn,
-  .hero-cta-btn .cta-arrow-icon,
-  .animate-page-enter,
-  .skeleton-shimmer,
-  .stage-progress-fill,
-  .expandable-row-panel {
-    transition: none !important;
-    animation: none !important;
-    transform: none !important;
-    opacity: 1 !important;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
 /* ========================================================
-   PART 3 — HERO SECTION DESIGN SYSTEM
-   Staggered entrance, GPU-composited floating orbs,
-   radial glow backdrops, typography scale & focal CTA.
+   PRINT (QR label sheets)
    ======================================================== */
-
-/* Staggered Entrance Animations */
-@keyframes heroFadeUp {
-  0% {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.animate-hero-eyebrow {
-  opacity: 0;
-  animation: heroFadeUp 0.5s var(--ease-out) 0ms forwards;
-}
-.animate-hero-headline {
-  opacity: 0;
-  animation: heroFadeUp 0.5s var(--ease-out) 80ms forwards;
-}
-.animate-hero-subhead {
-  opacity: 0;
-  animation: heroFadeUp 0.5s var(--ease-out) 160ms forwards;
-}
-.animate-hero-cta {
-  opacity: 0;
-  animation: heroFadeUp 0.5s var(--ease-out) 240ms forwards;
-}
-.animate-hero-motif {
-  opacity: 0;
-  animation: heroFadeUp 0.6s var(--ease-out) 300ms forwards;
-}
-
-/* GPU-composited Floating Orbs (18–24s smooth loops) */
-@keyframes orbDrift1 {
-  0% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(35px, -25px, 0) scale(1.1);
-  }
-  100% {
-    transform: translate3d(-20px, 20px, 0) scale(0.95);
-  }
-}
-
-@keyframes orbDrift2 {
-  0% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(-30px, 30px, 0) scale(1.08);
-  }
-  100% {
-    transform: translate3d(20px, -15px, 0) scale(0.92);
-  }
-}
-
-.animate-orb-1 {
-  animation: orbDrift1 20s ease-in-out infinite alternate;
-  will-change: transform;
-}
-
-.animate-orb-2 {
-  animation: orbDrift2 24s ease-in-out infinite alternate;
-  will-change: transform;
-}
-
-/* Gentle 6s Float Loop for Motif */
-@keyframes motifFloat {
-  0%, 100% {
-    transform: translateY(0px) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-10px) rotate(2deg);
-  }
-}
-
-.animate-motif-float {
-  animation: motifFloat 6s ease-in-out infinite;
-  will-change: transform;
-}
-
-/* Clamped Typography & Proportional Rhythm */
-.hero-headline {
-  font-size: clamp(2.5rem, 6vw, 4rem);
-  line-height: var(--lh-tight);
-  font-weight: var(--fw-bold);
-  letter-spacing: -0.03em;
-}
-
-.hero-subhead {
-  font-size: var(--step-1);
-  line-height: var(--lh-normal);
-  color: var(--text-muted);
-  max-width: 56ch;
-}
-
-/* Primary Focal CTA with hover arrow nudge and glow */
-.hero-cta-btn {
-  border-radius: var(--radius-xl);
-  box-shadow: 0 10px 25px -5px rgba(220, 38, 38, 0.35), var(--shadow-sm);
-  transition: all var(--dur-base) var(--ease-out);
-}
-.hero-cta-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-glow), 0 16px 32px -4px rgba(220, 38, 38, 0.45);
-}
-.hero-cta-btn:active {
-  transform: translateY(0);
-}
-.hero-cta-btn .cta-arrow-icon {
-  transition: transform var(--dur-fast) var(--ease-out);
-}
-.hero-cta-btn:hover .cta-arrow-icon {
-  transform: translateX(4px);
-}
-
-.glass-panel {
-  background: var(--surface);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-md);
-}
-
-.saas-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-xs);
-  border-radius: var(--radius-xl);
-  transition: all var(--dur-base) var(--ease-out);
-}
-.saas-card:hover {
-  border-color: rgba(244, 63, 94, 0.35);
-  box-shadow: var(--shadow-lg), var(--shadow-glow);
-}
-
-.saas-input {
-  background-color: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  color: var(--text);
-  transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, background-color var(--dur-fast) ease;
-}
-.saas-input:focus {
-  border-color: var(--brand-accent);
-  box-shadow: 0 0 0 3px var(--brand-glow);
-  background-color: var(--surface);
-}
-
-/* Shared Modal Shell System */
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.7);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  z-index: var(--z-modal);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.modal-shell {
-  background: var(--surface);
-  border: 1px solid var(--brand-100);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-xl);
-  max-height: 92vh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  transition: transform var(--dur-base) var(--ease-out);
-}
-
-.modal-header-ribbon {
-  background: linear-gradient(135deg, var(--brand-600) 0%, var(--brand-accent) 50%, var(--brand-700) 100%);
-  color: var(--text-inverse);
-  position: relative;
-  flex-shrink: 0;
-}
-
-/* Shared Sidebar Classes */
-.sidebar-container {
-  background: var(--surface);
-  border-right: 1px solid var(--border);
-  z-index: var(--z-sticky);
-}
-
-.sidebar-nav-item {
-  border-radius: var(--radius-md);
-  color: var(--text-muted);
-  transition: all var(--dur-fast) var(--ease-standard);
-}
-.sidebar-nav-item:hover {
-  color: var(--brand-strong);
-  background: var(--brand-50);
-}
-.sidebar-nav-item.active {
-  background: var(--brand-50);
-  color: var(--brand-strong);
-  font-weight: var(--fw-bold);
-  border: 1px solid var(--brand-200);
-  box-shadow: var(--shadow-xs);
-}
-
-/* Status Chip / Badge Tokens */
-.status-chip-stored {
-  background: var(--success-muted);
-  color: var(--success-text);
-  border: 1px solid var(--success-border);
-}
-.status-chip-transit {
-  background: var(--warning-muted);
-  color: var(--warning-text);
-  border: 1px solid var(--warning-border);
-}
-.status-chip-expired {
-  background: var(--danger-muted);
-  color: var(--danger-text);
-  border: 1px solid var(--danger-border);
-}
-.status-chip-info {
-  background: var(--info-muted);
-  color: var(--info-text);
-  border: 1px solid var(--info-border);
-}
-
-/* Custom Scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: var(--surface-subtle);
-}
-::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
-  border-radius: var(--radius-full);
-}
-::-webkit-scrollbar-thumb:hover {
-  background: var(--text-subtle);
-}
-
-/* Print Styles for QR Labels */
 @media print {
   body * {
     visibility: hidden;
@@ -379,315 +277,27 @@
   .no-print {
     display: none !important;
   }
-}
-
-/* Laser scan animation */
-@keyframes laserSweep {
-  0% {
-    top: 0%;
-    opacity: 0.8;
+  /* Let the label sheet flow over several pages: undo the dialog's
+     fixed position, height cap and inner scrolling while printing. */
+  body { overflow: visible !important; }
+  [role="dialog"],
+  [role="dialog"] * {
+    max-height: none !important;
+    overflow: visible !important;
   }
-  50% {
-    top: 92%;
-    opacity: 1;
-  }
-  100% {
-    top: 0%;
-    opacity: 0.8;
-  }
-}
-
-.animate-laser {
-  animation: laserSweep 2s infinite ease-in-out;
-}
-
-/* Floating animation */
-@keyframes floatBio {
-  0%, 100% {
-    transform: translateY(0px) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-8px) rotate(2deg);
-  }
-}
-
-.animate-bio-float {
-  animation: floatBio 5s infinite ease-in-out;
-}
-
-/* Interactive Card Elevation & Shimmer */
-.card-interactive {
-  transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), border-color var(--dur-fast) ease;
-}
-.card-interactive:hover,
-.card-interactive:focus-visible {
-  transform: translateY(-4px);
-  box-shadow: 0 16px 32px -8px rgba(225, 29, 72, 0.12), var(--shadow-sm);
-  outline: none;
-}
-
-/* ========================================================
-   PART 4 — CONTENT SECTIONS DESIGN SYSTEM
-   Bento grids, Stepper system, Spotlight hover micro-interactions,
-   Unified card base, and Table row rhythm.
-   ======================================================== */
-
-/* Unified Card Base Token System */
-.card-base {
-  background-color: var(--surface-raised);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-sm);
-  transition: transform var(--dur-base) var(--ease-out),
-              box-shadow var(--dur-base) var(--ease-out),
-              border-color var(--dur-fast) ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .card-base {
-    will-change: transform;
-  }
-}
-
-.card-base:hover,
-.card-base:focus-visible {
-  transform: translateY(-4px);
-  box-shadow: var(--shadow-lg), var(--shadow-glow);
-  border-color: rgba(220, 38, 38, 0.4);
-  outline: none;
-}
-
-/* Pointer-Tracking Spotlight Micro-Interaction */
-.card-spotlight {
-  position: relative;
-  overflow: hidden;
-  --mx: 50%;
-  --my: 50%;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .card-spotlight::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(
-      600px circle at var(--mx) var(--my),
-      rgba(225, 29, 72, 0.08),
-      transparent 45%
-    );
-    opacity: 0;
-    transition: opacity var(--dur-base) var(--ease-out);
-    pointer-events: none;
-    z-index: 1;
-  }
-  .card-spotlight:hover::before {
-    opacity: 1;
-  }
-}
-
-/* Bento Featured Card Accent */
-.bento-card-featured {
-  position: relative;
-  overflow: hidden;
-}
-
-.bento-card-featured::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: linear-gradient(90deg, var(--brand-600) 0%, var(--brand-accent) 50%, #f59e0b 100%);
-  border-top-left-radius: var(--radius-lg);
-  border-top-right-radius: var(--radius-lg);
-}
-
-/* Connected Stepper Component */
-.stepper-track-horizontal {
-  position: absolute;
-  top: 24px;
-  left: 5%;
-  right: 5%;
-  height: 2px;
-  background: linear-gradient(90deg, #fecaca 0%, #fda4af 50%, #fecaca 100%);
-  z-index: 0;
-}
-
-.stepper-track-vertical {
-  position: absolute;
-  top: 24px;
-  bottom: 24px;
-  left: 20px;
-  width: 2px;
-  background: linear-gradient(180deg, #fecaca 0%, #fda4af 50%, #fecaca 100%);
-  z-index: 0;
-}
-
-.stepper-node {
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: var(--radius-full);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: var(--fw-bold);
-  font-size: var(--step--1);
-  transition: transform var(--dur-fast) var(--ease-spring), box-shadow var(--dur-fast) var(--ease-out);
-  z-index: 1;
-}
-
-.stepper-node:hover {
-  transform: scale(1.12);
-  box-shadow: var(--shadow-md), var(--shadow-glow);
-}
-
-/* Table Row Rhythm & Framing */
-.sample-table-row {
-  transition: background-color var(--dur-fast) ease;
-}
-.sample-table-row:hover {
-  background-color: var(--surface-2);
-}
-
-.qr-thumb-frame {
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background-color: var(--surface);
-  box-shadow: var(--shadow-xs);
-  transition: border-color var(--dur-fast) ease, transform var(--dur-fast) var(--ease-spring);
-}
-.qr-thumb-frame:hover {
-  border-color: var(--brand-accent);
-  transform: scale(1.06);
-}
-
-/* Accessibility: Disable transforms on reduced motion */
-@media (prefers-reduced-motion: reduce) {
-  .card-base:hover,
-  .card-base:focus-visible,
-  .card-interactive:hover,
-  .card-interactive:focus-visible,
-  .stepper-node:hover,
-  .qr-thumb-frame:hover {
+  [role="presentation"]:has(#printable-label-sheet),
+  [role="dialog"]:has(#printable-label-sheet) {
+    position: static !important;
     transform: none !important;
+    animation: none !important;
   }
 }
 
-/* Button Shimmer Sweep Effect */
-.btn-shimmer {
-  position: relative;
-  overflow: hidden;
+/* Side panel (Drawer) entrance */
+@keyframes drawerIn {
+  from { opacity: 0; transform: translateX(28px); }
+  to { opacity: 1; transform: translateX(0); }
 }
-.btn-shimmer::after {
-  content: '';
-  position: absolute;
-  top: -50%;
-  left: -50%;
-  width: 200%;
-  height: 200%;
-  background: linear-gradient(
-    60deg,
-    transparent 30%,
-    rgba(255, 255, 255, 0.25) 50%,
-    transparent 70%
-  );
-  transform: translateX(-100%);
-  transition: transform 0.6s ease-in-out;
-}
-.btn-shimmer:hover::after {
-  transform: translateX(100%);
-}
-
-/* Clinical Dot Grid Background */
-.bg-clinical-grid {
-  background-image: radial-gradient(rgba(225, 29, 72, 0.08) 1px, transparent 1px);
-  background-size: 24px 24px;
-}
-
-/* Cryogenic Frost Pulse */
-@keyframes frostGlow {
-  0%, 100% {
-    box-shadow: 0 0 12px rgba(56, 189, 248, 0.2);
-  }
-  50% {
-    box-shadow: 0 0 24px rgba(56, 189, 248, 0.5);
-  }
-}
-.animate-frost {
-  animation: frostGlow 4s ease-in-out infinite;
-}
-
-/* Stagger Animation Delays */
-.delay-75 { animation-delay: 75ms; }
-.delay-150 { animation-delay: 150ms; }
-.delay-200 { animation-delay: 200ms; }
-.delay-300 { animation-delay: 300ms; }
-.delay-400 { animation-delay: 400ms; }
-.delay-500 { animation-delay: 500ms; }
-
-/* ========================================================
-   PART 5 — INTERACTIVE LAB WORKFLOW & MOTION SYSTEM
-   Page transitions, Shimmer Skeletons, Stage Progress,
-   Expandable Rows, and Drag-and-Drop Status Board.
-   ======================================================== */
-
-@keyframes pageEnter {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.animate-page-enter {
-  animation: pageEnter var(--dur-base) var(--ease-out) forwards;
-}
-
-@keyframes shimmerSweep {
-  0% {
-    background-position: -200% 0;
-  }
-  100% {
-    background-position: 200% 0;
-  }
-}
-
-.skeleton-shimmer {
-  background: linear-gradient(
-    90deg,
-    rgba(241, 245, 249, 0.9) 25%,
-    rgba(255, 241, 242, 0.85) 50%,
-    rgba(241, 245, 249, 0.9) 75%
-  );
-  background-size: 200% 100%;
-  animation: shimmerSweep 1.6s infinite linear;
-}
-
-.stage-progress-fill {
-  transition: width 600ms var(--ease-out);
-}
-
-@keyframes expandRowReveal {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.expandable-row-panel {
-  animation: expandRowReveal var(--dur-fast) var(--ease-out) forwards;
-}
-
-.kanban-column-drop {
-  border-color: var(--brand-400) !important;
-  background-color: rgba(255, 241, 242, 0.55) !important;
-  box-shadow: inset 0 0 0 2px rgba(225, 29, 72, 0.18);
+.animate-drawer-in {
+  animation: drawerIn 280ms var(--ease-out) both;
 }

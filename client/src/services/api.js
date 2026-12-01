@@ -67,6 +67,15 @@ export const api = {
     const query = new URLSearchParams(params).toString();
     return apiRequest(`/samples${query ? `?${query}` : ''}`);
   },
+  // Paged registry: { items, total, page, limit, pages, viewCounts }. Empty params are left out.
+  getSamplesPage: (params = {}) => {
+    const query = new URLSearchParams(
+      Object.entries({ page: 1, ...params }).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    ).toString();
+    return apiRequest(`/samples?${query}`);
+  },
+  bulkUpdateSampleStatus: (ids, status) =>
+    apiRequest('/samples/bulk-status', { method: 'POST', body: JSON.stringify({ ids, status }) }),
   getSampleById: (id) => apiRequest(`/samples/${id}`),
   lookupBySampleId: (sampleId) => apiRequest(`/samples/by-id/${sampleId}`),
   createSample: (data) => apiRequest('/samples', { method: 'POST', body: JSON.stringify(data) }),
@@ -79,6 +88,9 @@ export const api = {
   getStorageTree: () => apiRequest('/storage/tree'),
   getBoxGrid: (boxId) => apiRequest(`/storage/box/${boxId}`),
   createStorageNode: (data) => apiRequest('/storage/nodes', { method: 'POST', body: JSON.stringify(data) }),
+  updateStorageNode: (id, data) => apiRequest(`/storage/nodes/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  getStorageScene: (roomId) => apiRequest(`/storage/scene${roomId ? `?roomId=${encodeURIComponent(roomId)}` : ''}`),
+  getStorageSummary: () => apiRequest('/storage/summary'),
   deleteStorageNode: (id) => apiRequest(`/storage/nodes/${id}`, { method: 'DELETE' }),
 
   // Transfers
@@ -88,6 +100,7 @@ export const api = {
   },
   createTransfer: (data) => apiRequest('/transfers', { method: 'POST', body: JSON.stringify(data) }),
   approveTransfer: (id) => apiRequest(`/transfers/${id}/approve`, { method: 'PUT' }),
+  rejectTransfer: (id, reason = '') => apiRequest(`/transfers/${id}/reject`, { method: 'PUT', body: JSON.stringify({ reason }) }),
 
   // Experiments
   getExperiments: (params = {}) => {
@@ -104,7 +117,17 @@ export const api = {
     const query = new URLSearchParams(params).toString();
     return apiRequest(`/audit${query ? `?${query}` : ''}`);
   },
+  // Paged audit log: { items, total, page, limit, pages, actors }. Empty params are left out.
+  getAuditPage: (params = {}) => {
+    const query = new URLSearchParams(
+      Object.entries({ page: 1, ...params }).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    ).toString();
+    return apiRequest(`/audit?${query}`);
+  },
   exportAuditLogs: (format = 'csv') => `${API_BASE}/audit/export?format=${format}`,
+
+  // Command palette search (samples, storage, experiments, people)
+  search: (q) => apiRequest(`/search?q=${encodeURIComponent(q)}`),
 
   // Stats & Settings
   getStats: () => apiRequest('/stats'),

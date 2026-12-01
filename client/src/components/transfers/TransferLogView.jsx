@@ -1,33 +1,104 @@
 import React, { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
-import { 
-  ArrowRightLeft, 
-  Search, 
-  Plus, 
-  CheckCircle2, 
-  Clock, 
-  Filter, 
-  User, 
-  ShieldCheck, 
-  ChevronRight,
-  FlaskConical,
+import {
+  ArrowRightLeft,
+  ArrowRight,
+  Plus,
+  Check,
+  CheckCircle2,
+  RefreshCw,
+  ShieldCheck,
+  AlertCircle,
   X,
-  AlertCircle
+  Clock,
+  Send,
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import {
+  Button,
+  Modal,
+  Field,
+  Input,
+  Select,
+  SearchInput,
+  Badge,
+  Card,
+  Page,
+  PageHeader,
+  Toolbar,
+  EmptyState,
+  Alert,
+  LoadingState,
+  Tabs,
+  useToast,
+  useConfirm,
+} from '../ui';
+import { transferStatusTone, formatDate, formatDateTime } from '../../lib/statusStyles';
 
-export default function TransferLogView({ 
-  onOpenSampleDetails, 
-  isModalOpen, 
+// Transfers by Researchers and Technicians are saved as 'Pending Approval' and the
+// sample stays put until an Admin approves (PUT /transfers/:id/approve, moves the
+// sample) or rejects (PUT /transfers/:id/reject, sample stays). Admin transfers
+// complete immediately.
+const AWAITING_APPROVAL = ['Pending Approval', 'Pending'];
+
+// Set by the dashboard's "Review" button so this view opens on the Approvals tab
+const TRANSFERS_TAB_KEY = 'labledger_transfers_tab';
+
+/* ---------------- Day grouping ---------------- */
+function startOfDay(d) {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}
+
+function dayKey(value) {
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? 'none' : String(startOfDay(d));
+}
+
+function dayLabel(value) {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return 'No date';
+  const diff = Math.round((startOfDay(new Date()) - startOfDay(d)) / 86400000);
+  if (diff === 0) return 'Today';
+  if (diff === 1) return 'Yesterday';
+  return formatDate(d, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+// Keeps the server's newest-first order and starts a new group whenever the day changes
+function groupByDay(list) {
+  const groups = [];
+  list.forEach((t) => {
+    const key = dayKey(t.date);
+    const last = groups[groups.length - 1];
+    if (last && last.key === key) last.items.push(t);
+    else groups.push({ key, label: dayLabel(t.date), items: [t] });
+  });
+  return groups;
+}
+
+function formatTime(value) {
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+}
+
+export default function TransferLogView({
+  onOpenSampleDetails,
+  isModalOpen,
   setIsModalOpen,
-  preselectedSample = null 
+  preselectedSample = null
 }) {
   const { user, permissions } = useAuth();
+  const toast = useToast();
+  const confirm = useConfirm();
   const [transfers, setTransfers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [approvingId, setApprovingId] = useState(null);
+
+  // Unfiltered list behind the Approvals and My requests tabs
+  const [allTransfers, setAllTransfers] = useState([]);
+  const [allLoaded, setAllLoaded] = useState(false);
+  const [tab, setTab] = useState(null); // null until the first load decides the default
 
   // Transfer form modal state
   const [samplesList, setSamplesList] = useState([]);
@@ -37,6 +108,20 @@ export default function TransferLogView({
   const [reason, setReason] = useState('experiment');
   const [formError, setFormError] = useState('');
   const [formLoading, setFormLoading] = useState(false);
+
+  // Dashboard "Review" hand-off: open the Approvals tab once, then forget it
+  useEffect(() => {
+    let requested = null;
+    try {
+      requested = sessionStorage.getItem(TRANSFERS_TAB_KEY);
+      if (requested !== null) sessionStorage.removeItem(TRANSFERS_TAB_KEY);
+    } catch {
+      requested = null;
+    }
+    if (requested === 'approvals' && permissions.canApproveTransfer) {
+      setTab('approvals');
+    }
+  }, []);
 
   useEffect(() => {
     fetchTransfers();
@@ -61,11 +146,34 @@ export default function TransferLogView({
       if (statusFilter) params.status = statusFilter;
       const data = await api.getTransfers(params);
       setTransfers(data);
+      // With no filters this is the full list, so the other tabs can reuse it
+      if (!search && !statusFilter) {
+        setAllTransfers(data);
+        setAllLoaded(true);
+      }
     } catch (err) {
       console.error(err);
+      if (!search && !statusFilter) setAllLoaded(true);
     } finally {
       setLoading(false);
     }
+  };
+
+  const fetchAllTransfers = async () => {
+    try {
+      const data = await api.getTransfers();
+      setAllTransfers(data);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setAllLoaded(true);
+    }
+  };
+
+  // Refreshes the filtered list, plus the full list when filters are active
+  const refreshTransfers = () => {
+    fetchTransfers();
+    if (search || statusFilter) fetchAllTransfers();
   };
 
   const loadSamples = async () => {
@@ -85,21 +193,21 @@ export default function TransferLogView({
     setFormError('');
 
     if (!selectedSampleId) {
-      setFormError('Please select a specimen to move.');
+      setFormError('Select the sample you want to move.');
       return;
     }
     if (!targetLocation.trim()) {
-      setFormError('Please specify the destination freezer, room, or shelf location.');
+      setFormError('Enter the destination freezer, room or shelf.');
       return;
     }
     if (!reason.trim()) {
-      setFormError('Please specify the reason for transfer (e.g. experiment, PCR test, quality inspection).');
+      setFormError('Enter a reason for the transfer, for example experiment, PCR test or quality inspection.');
       return;
     }
 
     setFormLoading(true);
     try {
-      await api.createTransfer({
+      const res = await api.createTransfer({
         sampleId: selectedSampleId,
         targetLocation,
         custodian: custodian || user?.name,
@@ -108,9 +216,14 @@ export default function TransferLogView({
       setIsModalOpen(false);
       setTargetLocation('');
       setReason('experiment');
-      fetchTransfers();
+      refreshTransfers();
+      if (res?.pendingApproval) {
+        toast.info('Sent for approval', `${selectedSampleId} will move to ${targetLocation} once an admin approves it.`);
+      } else {
+        toast.success('Transfer logged', `${selectedSampleId} moved to ${targetLocation}.`);
+      }
     } catch (err) {
-      setFormError(err.message || 'Error recording specimen transfer.');
+      setFormError(err.message || 'Could not record the transfer. Try again.');
     } finally {
       setFormLoading(false);
     }
@@ -118,256 +231,392 @@ export default function TransferLogView({
 
   const handleApprove = async (transferId) => {
     if (!permissions.canApproveTransfer) {
-      alert('Only PI/Lab Owner (Admin) can officially approve specimen transfers.');
+      toast.error('Not allowed', 'Only the PI / lab owner (Admin) can approve transfers.');
       return;
     }
+    setApprovingId(transferId);
     try {
-      await api.approveTransfer(transferId);
-      fetchTransfers();
+      const res = await api.approveTransfer(transferId);
+      toast.success(
+        'Transfer approved',
+        res?.transfer ? `${res.transfer.sampleId} moved to ${res.transfer.targetLocation}.` : undefined
+      );
+      refreshTransfers();
     } catch (err) {
-      alert('Approval failed: ' + err.message);
+      toast.error('Approval failed', err.message || 'Try again in a moment.');
+    } finally {
+      setApprovingId(null);
     }
   };
 
+  const handleReject = async (t) => {
+    if (!permissions.canApproveTransfer) {
+      toast.error('Not allowed', 'Only the PI / lab owner (Admin) can reject transfers.');
+      return;
+    }
+    const ok = await confirm({
+      title: `Reject transfer of ${t.sampleId}?`,
+      description: `${t.movedBy}'s request to move it to ${t.targetLocation} will be closed. The sample stays where it is, and the rejection is recorded in the audit log.`,
+      confirmLabel: 'Reject transfer',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    setApprovingId(t._id);
+    try {
+      await api.rejectTransfer(t._id);
+      toast.success('Transfer rejected', `${t.sampleId} was not moved.`);
+      refreshTransfers();
+    } catch (err) {
+      toast.error('Rejection failed', err.message || 'Try again in a moment.');
+    } finally {
+      setApprovingId(null);
+    }
+  };
+
+  const pendingCount = transfers.filter((t) => AWAITING_APPROVAL.includes(t.status)).length;
+  const pendingAll = allTransfers.filter((t) => AWAITING_APPROVAL.includes(t.status));
+  const myRequests = allTransfers.filter((t) => t.movedBy === user?.name);
+
+  const showApprovalsTab = permissions.canApproveTransfer;
+  const showMineTab = permissions.canCreateTransfer;
+
+  // Default tab once the first list arrives: Approvals for admins with something to review
+  useEffect(() => {
+    if (tab !== null || !allLoaded) return;
+    setTab(showApprovalsTab && pendingAll.length > 0 ? 'approvals' : 'all');
+  }, [allLoaded, tab, showApprovalsTab, pendingAll.length]);
+
+  let activeTab = tab || 'all';
+  if ((activeTab === 'approvals' && !showApprovalsTab) || (activeTab === 'mine' && !showMineTab)) activeTab = 'all';
+
+  const tabs = [
+    ...(showApprovalsTab ? [{ id: 'approvals', label: 'Approvals', count: pendingAll.length }] : []),
+    { id: 'all', label: 'All transfers' },
+    ...(showMineTab ? [{ id: 'mine', label: 'My requests', count: myRequests.length }] : []),
+  ];
+
+  const closeModal = () => setIsModalOpen(false);
+
+  const rowProps = {
+    canApprove: permissions.canApproveTransfer,
+    approvingId,
+    onApprove: handleApprove,
+    onReject: handleReject,
+  };
+
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center space-x-2.5">
-            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
-              Transfer Log & Chain of Custody
-            </h1>
-            <span className="px-2.5 py-0.5 text-xs font-bold rounded-full bg-amber-50 text-amber-800 border border-amber-200/80 shadow-xs">
-              {transfers.length} Movement{transfers.length === 1 ? '' : 's'}
-            </span>
+    <Page>
+      <PageHeader
+        title="Transfer log"
+        count={transfers.length}
+        description="Chain of custody for every sample move between freezers, racks and people."
+        actions={
+          permissions.canCreateTransfer && (
+            <Button variant="primary" icon={Plus} onClick={() => setIsModalOpen(true)}>
+              Initiate transfer
+            </Button>
+          )
+        }
+      />
+
+      <Tabs tabs={tabs} value={activeTab} onChange={setTab} />
+
+      {/* Approvals: admin inbox */}
+      {activeTab === 'approvals' && (
+        <>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4">
+            <p className="text-[13px] text-slate-500">
+              The sample moves only after you approve. Rejecting a request keeps the sample where it is.
+            </p>
+            <Button size="sm" icon={RefreshCw} onClick={refreshTransfers} className="self-start sm:self-auto">
+              Refresh
+            </Button>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            Unbroken forensic record of every specimen relocation between cryogenic freezers, racks, and researchers
-          </p>
-        </div>
-
-        {permissions.canCreateTransfer && (
-          <button
-            onClick={() => setIsModalOpen(true)}
-            className="btn-shimmer inline-flex items-center px-4 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 shadow-md shadow-red-500/20 hover:shadow-red-500/30 transition-all hover:scale-105 active:scale-95 self-start sm:self-auto"
-          >
-            <Plus className="w-4 h-4 mr-1.5" />
-            <span>Initiate Transfer</span>
-          </button>
-        )}
-      </div>
-
-      {/* Filter Toolbar */}
-      <div className="saas-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div className="flex-1 max-w-sm relative">
-          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-            <Search className="w-4 h-4" />
-          </div>
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by Sample ID (e.g. LAB-2026-0001)..."
-            className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200/90 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600 focus:bg-white shadow-xs"
-          />
-        </div>
-
-        <div className="flex items-center space-x-2">
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 bg-slate-50 border border-slate-200/90 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600 shadow-xs"
-          >
-            <option value="">All Transfer Statuses</option>
-            <option value="Completed">Completed</option>
-            <option value="Pending Approval">Pending Approval</option>
-          </select>
-
-          <button
-            onClick={fetchTransfers}
-            className="px-4 py-2 bg-slate-100 hover:bg-slate-200/80 rounded-xl text-xs font-bold text-slate-700 border border-slate-200/60 shadow-xs transition-all active:scale-95"
-          >
-            Refresh
-          </button>
-        </div>
-      </div>
-
-      {/* Transfers Timeline / Table */}
-      <div className="saas-card rounded-2xl overflow-hidden">
-        {loading ? (
-          <div className="p-12 text-center text-slate-400 text-xs">
-            <div className="inline-block w-7 h-7 border-2 border-red-600 border-t-transparent rounded-full animate-spin mb-2" />
-            <p className="font-semibold text-slate-700">Loading chain of custody ledger...</p>
-          </div>
-        ) : transfers.length === 0 ? (
-          <div className="p-12 text-center text-slate-500 text-xs">
-            <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600 mx-auto mb-2 shadow-xs">
-              <ArrowRightLeft className="w-6 h-6" />
-            </div>
-            <h4 className="font-bold text-slate-800 text-sm">No Transfers Logged</h4>
-            <p className="text-slate-400 mt-1 max-w-sm mx-auto">Every specimen relocation between freezers and researchers will be cryptographically documented here.</p>
-          </div>
-        ) : (
-          <div className="divide-y divide-slate-100">
-            {transfers.map((t) => (
-              <div key={t._id} className="p-4 sm:p-5 hover:bg-rose-50/30 transition-all duration-150 relative group">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
-                  <div className="flex items-center space-x-2.5">
-                    <span className="font-mono font-extrabold text-xs text-red-700 bg-red-50 px-2.5 py-0.5 rounded-lg border border-red-200/70 shadow-xs">
-                      {t.sampleId}
-                    </span>
-                    <span className="font-bold text-slate-900 text-sm">{t.sampleName}</span>
-                  </div>
-
-                  <div className="flex items-center space-x-2 text-xs">
-                    <span className="text-slate-400 font-mono text-[11px]">
-                      {new Date(t.date).toLocaleString()}
-                    </span>
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/70 shadow-xs">
-                      {t.status}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Location movement banner (PDF style) */}
-                <div className="p-3 bg-slate-50/90 rounded-xl border border-slate-200/80 text-xs text-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-inner">
-                  <div>
-                    <span className="text-slate-400 uppercase text-[10px] font-bold block sm:inline mr-1">Path:</span>
-                    <span className="line-through text-slate-400 mr-2">{t.sourceLocation}</span>
-                    <span className="font-bold text-red-700">&rarr; {t.targetLocation}</span>
-                  </div>
-                  <div className="text-[11px] text-slate-600">
-                    Moved by: <b className="text-slate-800">{t.movedBy}</b> &bull; Custodian: <b className="text-slate-800">{t.custodian}</b>
-                  </div>
-                </div>
-
-                <div className="mt-2.5 flex items-center justify-between text-xs">
-                  <p className="text-slate-500 italic text-[11px]">
-                    Reason: "{t.reason}"
-                  </p>
-                  {t.approvedBy && (
-                    <span className="text-[10px] text-slate-500 font-semibold flex items-center bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded border border-emerald-200/60 shadow-xs">
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 mr-1" />
-                      Approved by {t.approvedBy}
-                    </span>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Initiate Transfer Modal (Portaled directly to document.body to cover navbar completely) */}
-      {isModalOpen && createPortal(
-        <div className="modal-backdrop overflow-y-auto p-4">
-          <div className="relative modal-shell max-w-md w-full animate-scale-in my-auto">
-            <div className="modal-header-ribbon p-6 relative">
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="absolute top-5 right-5 p-1.5 rounded-full bg-black/10 hover:bg-black/20 text-white transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-              <div className="flex items-center space-x-2 text-xs font-semibold uppercase tracking-wider text-rose-200 mb-1">
-                <ArrowRightLeft className="w-4 h-4" />
-                <span>Chain of Custody Tracking</span>
-              </div>
-              <h2 className="text-xl font-extrabold tracking-tight">Initiate Specimen Transfer</h2>
-              <p className="text-xs text-rose-100 mt-0.5">Move specimen between freezers, racks, or research labs</p>
-            </div>
-
-            <div className="p-5 sm:p-6 overflow-y-auto flex-1">
-              {formError && (
-                <div className="mb-4 p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-start space-x-2">
-                  <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
-                  <span>{formError}</span>
-                </div>
-              )}
-
-              <form onSubmit={handleCreateTransfer} className="space-y-3.5 text-xs">
-                <div>
-                  <label className="block font-bold uppercase tracking-wider text-slate-700 mb-1">
-                    Select Specimen *
-                  </label>
-                  <select
-                    value={selectedSampleId}
-                    onChange={(e) => setSelectedSampleId(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600"
-                    required
-                  >
-                    {samplesList.map(s => (
-                      <option key={s._id} value={s.sampleId}>
-                        {s.sampleId} — {s.name} ({s.storagePath || 'Unassigned'})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-bold uppercase tracking-wider text-slate-700 mb-1">
-                    Target Destination Location *
-                  </label>
-                  <input
-                    type="text"
-                    value={targetLocation}
-                    onChange={(e) => setTargetLocation(e.target.value)}
-                    placeholder="e.g. Ultra-Low Freezer 2 > Shelf 3 > Box Blue #2 > Pos B4"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold uppercase tracking-wider text-slate-700 mb-1">
-                    Designated Custodian
-                  </label>
-                  <input
-                    type="text"
-                    value={custodian}
-                    onChange={(e) => setCustodian(e.target.value)}
-                    placeholder="Custodian receiving or moving sample"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-bold uppercase tracking-wider text-slate-700 mb-1">
-                    Reason for Relocation *
-                  </label>
-                  <input
-                    type="text"
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
-                    placeholder="e.g. experiment, PCR test, quality inspection, cold-chain backup"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-600"
-                    required
-                  />
-                </div>
-
-                <div className="pt-3 flex items-center justify-end space-x-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsModalOpen(false)}
-                    className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={formLoading}
-                    className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-red-600 hover:bg-red-700 shadow-sm transition-all"
-                  >
-                    {formLoading ? 'Logging...' : 'Confirm Transfer'}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>,
-        document.body
+          <Card padding="none" className="overflow-hidden">
+            {!allLoaded ? (
+              <LoadingState label="Loading approvals…" />
+            ) : pendingAll.length === 0 ? (
+              <EmptyState
+                icon={CheckCircle2}
+                title="Nothing to review"
+                description="Transfer requests from researchers and technicians will appear here for approval."
+              />
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {pendingAll.map((t) => (
+                  <TransferRow key={t._id} t={t} {...rowProps} />
+                ))}
+              </ul>
+            )}
+          </Card>
+        </>
       )}
+
+      {/* All transfers: search, status filter, grouped by day */}
+      {activeTab === 'all' && (
+        <>
+          <Toolbar>
+            <SearchInput
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by sample ID, e.g. LAB-2026-0001"
+              aria-label="Search transfers by sample ID"
+              className="w-full lg:max-w-sm lg:flex-1"
+            />
+            <div className="flex items-center gap-2 lg:ml-auto">
+              <div className="flex-1 lg:flex-initial lg:w-52">
+                <Select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  aria-label="Filter by transfer status"
+                >
+                  <option value="">All statuses</option>
+                  <option value="Completed">Completed</option>
+                  <option value="Pending Approval">Pending approval</option>
+                  <option value="Rejected">Rejected</option>
+                </Select>
+              </div>
+              <Button icon={RefreshCw} onClick={refreshTransfers}>
+                Refresh
+              </Button>
+            </div>
+          </Toolbar>
+
+          {!loading && pendingCount > 0 && statusFilter !== 'Pending Approval' && (
+            <Alert
+              tone="warning"
+              icon={Clock}
+              title={`${pendingCount} transfer${pendingCount === 1 ? '' : 's'} waiting for approval`}
+              action={
+                <Button size="sm" onClick={() => setStatusFilter('Pending Approval')}>
+                  Show pending
+                </Button>
+              }
+            >
+              {permissions.canApproveTransfer
+                ? 'The samples move only after you approve. Reject a request to keep the sample where it is.'
+                : 'An admin needs to approve these before the samples move.'}
+            </Alert>
+          )}
+
+          <Card padding="none" className="overflow-hidden">
+            {loading ? (
+              <LoadingState label="Loading transfers…" />
+            ) : transfers.length === 0 ? (
+              <EmptyState
+                icon={ArrowRightLeft}
+                title={search || statusFilter ? 'No matching transfers' : 'No transfers yet'}
+                description={
+                  search || statusFilter
+                    ? 'Try another sample ID or status.'
+                    : 'Every move of a sample between freezers, racks or people is recorded here.'
+                }
+              />
+            ) : (
+              groupByDay(transfers).map((group, i) => (
+                <section key={group.key} aria-label={group.label} className={i > 0 ? 'border-t border-slate-100' : ''}>
+                  <h2 className="px-4 sm:px-6 py-2 text-xs font-medium text-slate-500 bg-slate-50 border-b border-slate-100">
+                    {group.label}
+                  </h2>
+                  <ul className="divide-y divide-slate-100">
+                    {group.items.map((t) => (
+                      <TransferRow key={t._id} t={t} timeOnly={group.key !== 'none'} {...rowProps} />
+                    ))}
+                  </ul>
+                </section>
+              ))
+            )}
+          </Card>
+        </>
+      )}
+
+      {/* My requests: the signed-in user's own transfers */}
+      {activeTab === 'mine' && (
+        <Card padding="none" className="overflow-hidden">
+          {!allLoaded ? (
+            <LoadingState label="Loading your requests…" />
+          ) : myRequests.length === 0 ? (
+            <EmptyState
+              icon={Send}
+              title="No requests yet"
+              description="Transfers you start are listed here with their status."
+            />
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {myRequests.map((t) => (
+                <TransferRow key={t._id} t={t} {...rowProps} />
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
+
+      <Modal
+        open={Boolean(isModalOpen)}
+        onClose={closeModal}
+        title="Initiate transfer"
+        description="Move a sample between freezers, racks or labs."
+        icon={ArrowRightLeft}
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" onClick={closeModal}>
+              Cancel
+            </Button>
+            <Button variant="primary" type="submit" form="transfer-form" loading={formLoading}>
+              Create transfer
+            </Button>
+          </>
+        }
+      >
+        <form id="transfer-form" onSubmit={handleCreateTransfer} className="space-y-4">
+          {formError && (
+            <Alert tone="danger" icon={AlertCircle}>
+              {formError}
+            </Alert>
+          )}
+
+          <Field label="Sample" required>
+            <Select
+              value={selectedSampleId}
+              onChange={(e) => setSelectedSampleId(e.target.value)}
+              className="font-mono"
+              required
+            >
+              {samplesList.map((s) => (
+                <option key={s._id} value={s.sampleId}>
+                  {s.sampleId} — {s.name} ({s.storagePath || 'Unassigned'})
+                </option>
+              ))}
+            </Select>
+          </Field>
+
+          <Field label="Destination" required>
+            <Input
+              type="text"
+              value={targetLocation}
+              onChange={(e) => setTargetLocation(e.target.value)}
+              placeholder="e.g. Ultra-low freezer 2 > Shelf 3 > Box Blue #2 > Pos B4"
+              required
+            />
+          </Field>
+
+          <Field label="Custodian" hint="The person receiving or moving the sample.">
+            <Input
+              type="text"
+              value={custodian}
+              onChange={(e) => setCustodian(e.target.value)}
+              placeholder="Custodian name"
+            />
+          </Field>
+
+          <Field label="Reason" required>
+            <Input
+              type="text"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="e.g. experiment, PCR test, quality inspection"
+              required
+            />
+          </Field>
+        </form>
+      </Modal>
+    </Page>
+  );
+}
+
+/* ---------------- Row ---------------- */
+
+/** Compact "from → to" chip. Completed: old place struck through. Rejected: the destination is struck through. */
+function RouteChip({ t, awaitingApproval, rejected }) {
+  const completed = !awaitingApproval && !rejected;
+  return (
+    <div className="mt-2 inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs">
+      <span className={`break-words min-w-0 ${completed ? 'line-through text-slate-400' : 'text-slate-500'}`}>
+        {t.sourceLocation || 'Unassigned'}
+      </span>
+      <ArrowRight className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" aria-label="to" />
+      <span className={`break-words min-w-0 ${rejected ? 'line-through text-slate-400' : 'font-medium text-slate-900'}`}>
+        {t.targetLocation}
+      </span>
     </div>
+  );
+}
+
+function TransferRow({ t, timeOnly = false, canApprove, approvingId, onApprove, onReject }) {
+  const awaitingApproval = AWAITING_APPROVAL.includes(t.status);
+  const rejected = t.status === 'Rejected';
+  return (
+    <li className="px-4 sm:px-6 py-4">
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 sm:gap-4">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <span className="font-mono text-xs text-slate-500">{t.sampleId}</span>
+            <span className="text-sm font-medium text-slate-900">{t.sampleName}</span>
+          </div>
+
+          <RouteChip t={t} awaitingApproval={awaitingApproval} rejected={rejected} />
+
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+            <span>
+              {awaitingApproval || rejected ? 'Requested by' : 'Moved by'} <span className="text-slate-700">{t.movedBy}</span>
+            </span>
+            <span>
+              Custodian <span className="text-slate-700">{t.custodian}</span>
+            </span>
+            {t.reason && (
+              <span>
+                Reason <span className="text-slate-700">{t.reason}</span>
+              </span>
+            )}
+            {t.approvedBy && (
+              <span className="inline-flex items-center gap-1">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+                Approved by <span className="text-slate-700">{t.approvedBy}</span>
+              </span>
+            )}
+            {rejected && t.rejectedBy && (
+              <span className="inline-flex flex-wrap items-center gap-1">
+                <X className="w-3.5 h-3.5 text-danger-600" aria-hidden="true" />
+                Rejected by <span className="text-slate-700">{t.rejectedBy}</span>
+                {t.rejectionReason ? <span className="text-slate-500">: {t.rejectionReason}</span> : null}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 sm:flex-col sm:items-end flex-shrink-0">
+          <Badge tone={transferStatusTone(t.status)} dot>
+            {t.status}
+          </Badge>
+          <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap" title={formatDateTime(t.date)}>
+            {timeOnly ? formatTime(t.date) : formatDateTime(t.date)}
+          </span>
+          {canApprove && awaitingApproval && (
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={X}
+                disabled={approvingId !== null}
+                onClick={() => onReject(t)}
+              >
+                Reject
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={Check}
+                loading={approvingId === t._id}
+                disabled={approvingId !== null && approvingId !== t._id}
+                onClick={() => onApprove(t._id)}
+              >
+                Approve
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
+    </li>
   );
 }
