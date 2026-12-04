@@ -265,10 +265,14 @@ export default function Dashboard({
         eyebrow={`${getGreeting()}, ${user?.name?.split(' ').slice(0, 2).join(' ') || ''}`}
         title="Lab overview"
         description={
-          <>
-            <span className="font-medium text-slate-700">{user?.role}</span>
-            {user?.department ? ` · ${user.department}` : ''}
-          </>
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-xs font-medium">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
+              Registry synced
+            </span>
+            <span className="font-semibold text-slate-700">{user?.role}</span>
+            {user?.department && <span className="text-slate-400">· {user.department}</span>}
+          </span>
         }
         actions={
           <>
@@ -292,9 +296,21 @@ export default function Dashboard({
       {/* 3. Needs attention inbox */}
       <Card as="section" padding="none" className="overflow-hidden" aria-labelledby="attention-heading">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-4 sm:px-6 pt-6 pb-2">
-          <div className="min-w-0">
-            <h2 id="attention-heading" className="text-[15px] font-semibold tracking-tight text-slate-900">Needs attention</h2>
-            <p className="text-xs text-slate-500 mt-1">A daily check at 08:00 emails the owners of expiring samples.</p>
+          <div className="flex items-start gap-3 min-w-0">
+            <span
+              className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 border ${
+                inboxTotal > 0
+                  ? 'bg-amber-50 border-amber-200/80 text-amber-600'
+                  : 'bg-emerald-50 border-emerald-200/80 text-emerald-600'
+              }`}
+              aria-hidden="true"
+            >
+              {inboxTotal > 0 ? <AlertTriangle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
+            </span>
+            <div className="min-w-0">
+              <h2 id="attention-heading" className="font-display text-[15px] font-bold tracking-tight text-slate-900">Needs attention</h2>
+              <p className="text-xs text-slate-500 mt-0.5">A daily check at 08:00 emails the owners of expiring samples.</p>
+            </div>
           </div>
           <Button size="sm" icon={Mail} loading={dispatchingEmails} onClick={handleTriggerEmailAlerts} className="self-start sm:self-auto">
             {dispatchingEmails ? 'Sending…' : 'Email owners now'}
@@ -390,22 +406,24 @@ export default function Dashboard({
           />
 
           {inventoryMode === 'journey' ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 px-2 py-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 px-4 sm:px-6 py-5">
               {journeyStages.map((s) => (
                 <button
                   key={s.step}
                   type="button"
                   onClick={() => setActiveView(s.view)}
-                  className="text-left rounded-lg p-4 hover:bg-slate-50 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-400/70"
+                  className="group text-left rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 hover:bg-white hover:border-brand-200/90 hover:shadow-sm transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
                 >
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-[13px] font-medium text-slate-700">
-                      <span className="text-slate-400 tabular-nums mr-2">{s.step}</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-slate-700 group-hover:text-slate-900">
+                      <span className="w-5 h-5 rounded-md bg-white border border-slate-200 text-[11px] font-mono font-semibold text-slate-500 flex items-center justify-center tabular-nums">
+                        {s.step}
+                      </span>
                       {s.label}
                     </span>
-                    <span className="text-xl font-semibold tracking-tight text-slate-900 tabular-nums">{s.count}</span>
+                    <span className="font-display text-2xl font-bold tracking-tight text-slate-900 tabular-nums">{s.count}</span>
                   </div>
-                  <div className="mt-2 h-1 rounded-full bg-slate-100 overflow-hidden">
+                  <div className="mt-2.5 h-1.5 rounded-full bg-slate-200/70 overflow-hidden">
                     <div
                       className={`h-full rounded-full stage-progress-fill ${TONE_BAR[s.tone] || TONE_BAR.neutral}`}
                       style={{ width: `${Math.max(0, Math.min(s.pct, 100))}%` }}
@@ -450,21 +468,26 @@ export default function Dashboard({
         {/* Freezer status: compact, links to the storage map */}
         <Card padding="none" className="flex flex-col">
           <div className="flex items-start justify-between gap-2 px-4 sm:px-6 pt-6">
-            <div className="flex items-center gap-2 min-w-0">
-              <Thermometer className="w-4 h-4 text-slate-400 flex-shrink-0" aria-hidden="true" />
-              <h2 className="text-[15px] font-semibold tracking-tight text-slate-900 truncate">Freezer status</h2>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-8 h-8 rounded-lg bg-sky-50 border border-sky-200/80 text-sky-600 flex items-center justify-center flex-shrink-0" aria-hidden="true">
+                <Thermometer className="w-4 h-4" />
+              </span>
+              <h2 className="font-display text-[15px] font-bold tracking-tight text-slate-900 truncate">Freezer status</h2>
             </div>
             <Badge tone="neutral" size="sm" className="flex-shrink-0">Demo data</Badge>
           </div>
-          <p className="px-4 sm:px-6 mt-1 text-xs text-slate-500">Example readings, not connected to sensors</p>
-          <ul className="px-4 sm:px-6 py-4 space-y-2 flex-1">
+          <p className="px-4 sm:px-6 mt-2 text-xs text-slate-500">Example readings, not connected to sensors</p>
+          <ul className="px-4 sm:px-6 py-4 space-y-2.5 flex-1">
             {DEMO_FREEZERS.map((f) => (
-              <li key={f.name} className="flex items-center justify-between gap-4" title={f.location}>
-                <span className="flex items-center gap-2 min-w-0">
-                  <Dot tone="success" />
-                  <span className="text-[13px] text-slate-700 truncate">{f.name}</span>
-                </span>
-                <span className="text-[13px] font-medium text-slate-900 tabular-nums flex-shrink-0">{f.temp}</span>
+              <li key={f.name} className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-slate-50/80 border border-slate-200/70" title={f.location}>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Dot tone="success" className="flex-shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-semibold text-slate-800 truncate">{f.name}</p>
+                    <p className="text-[11px] text-slate-500 truncate">{f.location}</p>
+                  </div>
+                </div>
+                <span className="px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200/80 font-mono text-xs font-semibold tabular-nums flex-shrink-0">{f.temp}</span>
               </li>
             ))}
           </ul>
@@ -536,20 +559,20 @@ function SampleAttentionRow({ sample, onOpen }) {
       >
         <Dot tone={isExpired ? 'danger' : 'warning'} className="flex-shrink-0" />
         <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-baseline gap-x-2">
-            <span className="font-mono text-xs text-slate-500">{sample.sampleId}</span>
-            <span className="text-[13px] font-medium text-slate-900 truncate">{sample.name}</span>
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-mono text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200/70">{sample.sampleId}</span>
+            <span className="text-[13px] font-semibold text-slate-900 group-hover:text-brand-700 transition-colors truncate">{sample.name}</span>
           </span>
           {sample.storagePath && (
             <span className="block mt-1 text-xs text-slate-500 truncate">{sample.storagePath}</span>
           )}
         </span>
-        <span className={`text-xs font-medium whitespace-nowrap ${isExpired ? 'text-danger-600' : 'text-amber-700'}`}>
+        <span className={`text-xs font-semibold whitespace-nowrap ${isExpired ? 'text-danger-600' : 'text-amber-700'}`}>
           {isExpired
             ? 'Expired'
             : sample.daysRemaining <= 0 ? 'Expires today' : `${sample.daysRemaining}d left`}
         </span>
-        <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-slate-500 transition-colors flex-shrink-0" aria-hidden="true" />
+        <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-brand-600 transition-colors flex-shrink-0" aria-hidden="true" />
       </button>
     </li>
   );
@@ -561,15 +584,15 @@ function ApprovalRow({ transfer: t, canApprove, onReview }) {
       <Dot tone="warning" className="flex-shrink-0" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
-          <span className="font-mono text-xs text-slate-500">{t.sampleId}</span>
+          <span className="font-mono text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200/70">{t.sampleId}</span>
           <span className="inline-flex flex-wrap items-center gap-x-1 gap-y-0.5 min-w-0 text-slate-700">
             <span className="break-words text-slate-500">{t.sourceLocation || 'Unassigned'}</span>
             <ArrowRight className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" aria-label="to" />
-            <span className="break-words font-medium text-slate-900">{t.targetLocation}</span>
+            <span className="break-words font-semibold text-slate-900">{t.targetLocation}</span>
           </span>
         </div>
         <p className="mt-1 text-xs text-slate-500">
-          Requested by <span className="text-slate-700">{t.movedBy}</span>
+          Requested by <span className="font-medium text-slate-700">{t.movedBy}</span>
           <span className="text-slate-400"> · {formatDate(t.date)}</span>
         </p>
       </div>
@@ -584,18 +607,20 @@ function ApprovalRow({ transfer: t, canApprove, onReview }) {
 
 function TransferActivityRow({ transfer: t }) {
   return (
-    <li className="flex items-start gap-4 px-4 sm:px-6 py-4">
-      <ArrowRightLeft className="w-4 h-4 mt-0.5 text-slate-400 flex-shrink-0" aria-label="Transfer" />
+    <li className="flex items-start gap-3.5 px-4 sm:px-6 py-4 hover:bg-slate-50/70 transition-colors">
+      <span className="w-7 h-7 rounded-lg bg-amber-50 border border-amber-200/70 text-amber-600 flex items-center justify-center flex-shrink-0 mt-0.5" aria-label="Transfer">
+        <ArrowRightLeft className="w-3.5 h-3.5" />
+      </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-4">
-          <div className="flex items-baseline gap-2 min-w-0">
-            <span className="font-mono text-xs text-slate-500 flex-shrink-0">{t.sampleId}</span>
-            <span className="text-[13px] font-medium text-slate-900 truncate">{t.sampleName}</span>
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="font-mono text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200/70 flex-shrink-0">{t.sampleId}</span>
+            <span className="text-[13px] font-semibold text-slate-900 truncate">{t.sampleName}</span>
           </div>
           {t.status && <Badge tone={transferStatusTone(t.status)} size="sm" className="flex-shrink-0">{t.status}</Badge>}
         </div>
         <p className="mt-1 text-xs text-slate-500 break-words">
-          To <span className="text-slate-700">{t.targetLocation}</span> by <span className="text-slate-700">{t.movedBy}</span>
+          To <span className="font-medium text-slate-700">{t.targetLocation}</span> by <span className="font-medium text-slate-700">{t.movedBy}</span>
           <span className="text-slate-400"> · {formatDateTime(t.date)}</span>
         </p>
         {t.reason && <p className="mt-1 text-xs text-slate-400 truncate">Reason: {t.reason}</p>}
@@ -606,13 +631,15 @@ function TransferActivityRow({ transfer: t }) {
 
 function AuditActivityRow({ entry: a }) {
   return (
-    <li className="flex items-start gap-4 px-4 sm:px-6 py-4">
-      <History className="w-4 h-4 mt-0.5 text-slate-400 flex-shrink-0" aria-label="Audit entry" />
+    <li className="flex items-start gap-3.5 px-4 sm:px-6 py-4 hover:bg-slate-50/70 transition-colors">
+      <span className="w-7 h-7 rounded-lg bg-slate-100 border border-slate-200/80 text-slate-500 flex items-center justify-center flex-shrink-0 mt-0.5" aria-label="Audit entry">
+        <History className="w-3.5 h-3.5" />
+      </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <Badge tone={auditActionTone(a.action)} size="sm" className="font-mono">{a.action}</Badge>
-            <span className="text-[13px] font-medium text-slate-900 truncate">{a.performedBy}</span>
+            <span className="text-[13px] font-semibold text-slate-900 truncate">{a.performedBy}</span>
           </div>
           <span className="hidden sm:inline text-xs text-slate-400 tabular-nums whitespace-nowrap flex-shrink-0">{formatDateTime(a.timestamp)}</span>
         </div>

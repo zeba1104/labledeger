@@ -278,3 +278,44 @@ export async function sendExpiryAlertMail({ to, ownerName, expiringSamples, days
     };
   }
 }
+
+export async function sendContactInquiryMail({ ticketId, name, email, organization, topic, message }) {
+  const to = process.env.CONTACT_TO || process.env.SMTP_USER || 'zeba.zaveri57@gmail.com';
+  const fromAddress = process.env.SMTP_FROM || '"LabLedger Biobank Systems" <noreply@yopmail.com>';
+
+  const htmlContent = `
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"></head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background:#f8fafc; padding:24px; color:#0f172a;">
+  <div style="max-width:580px; margin:0 auto; background:#ffffff; border:1px solid #e2e8f0; border-radius:16px; overflow:hidden;">
+    <div style="background:linear-gradient(135deg,#be123c,#e11d48); padding:24px; color:#ffffff;">
+      <h2 style="margin:0; font-size:20px;">New LabLedger Contact Inquiry</h2>
+      <p style="margin:6px 0 0; font-size:13px; color:#ffe4e6;">Ticket ${ticketId} &bull; ${topic || 'General Inquiry'}</p>
+    </div>
+    <div style="padding:24px; font-size:14px; line-height:1.6;">
+      <p><strong>From:</strong> ${name} (${email})</p>
+      <p><strong>Organization / Lab:</strong> ${organization || 'Not specified'}</p>
+      <p><strong>Topic:</strong> ${topic || 'General Inquiry'}</p>
+      <div style="margin-top:16px; padding:14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; white-space:pre-wrap;">${message}</div>
+    </div>
+  </div>
+</body>
+</html>`;
+
+  try {
+    const mailClient = getTransporter();
+    const info = await mailClient.sendMail({
+      from: fromAddress,
+      to,
+      replyTo: email,
+      subject: `[LabLedger ${ticketId}] ${topic || 'Inquiry'} from ${name}`,
+      text: `Ticket: ${ticketId}\nFrom: ${name} <${email}>\nOrganization: ${organization || 'N/A'}\nTopic: ${topic || 'General Inquiry'}\n\n${message}`,
+      html: htmlContent,
+    });
+    return { success: true, messageId: info.messageId || `SIMULATED-${Date.now()}` };
+  } catch (err) {
+    console.warn('Contact notification email notice:', err.message);
+    return { success: false, error: err.message };
+  }
+}

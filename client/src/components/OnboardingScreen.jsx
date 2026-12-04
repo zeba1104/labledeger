@@ -13,11 +13,36 @@ import {
   X,
   Check,
   Search,
-  ChevronRight
+  ChevronRight,
+  ChevronDown
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Button, IconButton, Badge, RoleBadge, Logo, ThemeToggle } from './ui';
 import { sampleTypeSwatch, TONE_DOT } from '../lib/statusStyles';
+import AboutUsView from './AboutUsView';
+import ContactUsView from './ContactUsView';
+import {
+  FeaturesPage,
+  HowItWorksPage,
+  SolutionsPage,
+  IndustriesPage,
+  Interactive3DLabPage,
+  SecurityPage,
+  ResourcesPage
+} from './marketing/MarketingPages';
+
+const SITE_PAGES = [
+  { id: 'home', label: 'Home' },
+  { id: 'features', label: 'Features' },
+  { id: 'how-it-works', label: 'How It Works' },
+  { id: 'solutions', label: 'Solutions' },
+  { id: 'industries', label: 'Industries' },
+  { id: 'lab-3d', label: 'Interactive 3D Lab' },
+  { id: 'security', label: 'Security' },
+  { id: 'about', label: 'About Us' },
+  { id: 'resources', label: 'Resources / FAQ' },
+  { id: 'contact', label: 'Contact / Request a Demo' }
+];
 
 // three.js is only downloaded when the hero is actually shown (md screens and up)
 const HeroScene = lazy(() => import('./three/HeroScene'));
@@ -138,8 +163,8 @@ function Reveal({ children, className = '', delay = 0, as: Tag = 'div' }) {
 function SectionHeading({ id, eyebrow, title, description, center = false }) {
   return (
     <div className={center ? 'text-center max-w-2xl mx-auto' : 'max-w-2xl'}>
-      <p className="text-sm font-medium text-brand-600">{eyebrow}</p>
-      <h2 id={id} className="mt-2 text-3xl sm:text-4xl font-semibold tracking-tight text-slate-900 scroll-mt-24">{title}</h2>
+      <p className="text-xs font-semibold uppercase tracking-[0.08em] text-brand-600">{eyebrow}</p>
+      <h2 id={id} className="mt-2 font-display text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 scroll-mt-24">{title}</h2>
       {description && <p className="mt-3 text-base sm:text-lg text-slate-500 leading-relaxed">{description}</p>}
     </div>
   );
@@ -370,16 +395,22 @@ function BentoCard({ item, delay }) {
   const { icon: Icon, title, description, Preview, span, tall } = item;
   return (
     <Reveal as="li" delay={delay} className={`${span} group`}>
-      <article className="h-full flex flex-col rounded-2xl border border-slate-200 bg-white overflow-hidden transition-shadow duration-300 hover:shadow-lg">
-        <div className={`flex-1 bg-slate-50 border-b border-slate-100 px-5 py-5 sm:px-6 ${tall ? 'min-h-[220px]' : 'min-h-[168px]'}`}>
+      <article className="relative h-full flex flex-col rounded-2xl border border-slate-200 bg-white overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:border-brand-200/80 motion-reduce:hover:translate-y-0">
+        <div
+          className="absolute top-0 inset-x-0 h-[3px] bg-gradient-to-r from-brand-600 via-rose-500 to-amber-500 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none z-10"
+          aria-hidden="true"
+        />
+        <div className={`relative flex-1 bg-gradient-to-b from-slate-50/90 to-slate-50/40 border-b border-slate-100 px-5 py-5 sm:px-6 ${tall ? 'min-h-[220px]' : 'min-h-[168px]'}`}>
           <Preview />
         </div>
         <div className="p-5 sm:p-6">
-          <div className="flex items-center gap-2">
-            <Icon className="w-4 h-4 text-brand-600 flex-shrink-0" aria-hidden="true" />
-            <h3 className="text-base font-semibold tracking-tight text-slate-900">{title}</h3>
+          <div className="flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-lg bg-brand-50 border border-brand-100 flex items-center justify-center text-brand-600 group-hover:bg-brand-600 group-hover:text-white group-hover:border-brand-600 transition-colors duration-200 flex-shrink-0">
+              <Icon className="w-4 h-4" aria-hidden="true" />
+            </span>
+            <h3 className="text-base font-semibold tracking-tight text-slate-900 group-hover:text-brand-700 transition-colors">{title}</h3>
           </div>
-          <p className="mt-1.5 text-sm text-slate-500 leading-relaxed">{description}</p>
+          <p className="mt-2 text-sm text-slate-500 leading-relaxed">{description}</p>
         </div>
       </article>
     </Reveal>
@@ -404,14 +435,56 @@ const FACTS = [
 
 export default function OnboardingScreen({ onOpenLogin }) {
   const { setShowOnboarding, user } = useAuth();
-  const [showHero3D, setShowHero3D] = useState(() => window.matchMedia?.(MD_QUERY).matches ?? false);
+  const [activePage, setActivePage] = useState('home');
+  const [platformOpen, setPlatformOpen] = useState(false);
+  const platformMenuRef = useRef(null);
+
   useEffect(() => {
-    const mq = window.matchMedia?.(MD_QUERY);
-    if (!mq) return undefined;
-    const on = (e) => setShowHero3D(e.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
+    if (!platformOpen) return undefined;
+    const onOutside = (e) => {
+      if (platformMenuRef.current && !platformMenuRef.current.contains(e.target)) {
+        setPlatformOpen(false);
+      }
+    };
+    const onEsc = (e) => {
+      if (e.key === 'Escape') setPlatformOpen(false);
+    };
+    document.addEventListener('mousedown', onOutside);
+    document.addEventListener('keydown', onEsc);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('keydown', onEsc);
+    };
+  }, [platformOpen]);
+
+  const navigatePage = (pageId) => {
+    setActivePage(pageId);
+    setPlatformOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const goToAbout = () => navigatePage('about');
+  const goToContact = () => navigatePage('contact');
+
+  const goToHomeSection = (sectionId) => {
+    setPlatformOpen(false);
+    if (activePage !== 'home') {
+      setActivePage('home');
+      setTimeout(() => {
+        if (sectionId) {
+          document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }, 60);
+    } else if (sectionId) {
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const showHero3D = canUseWebGL();
   // Scroll story (lg + WebGL): sticky 3D tube beside the steps
   const [isLg, setIsLg] = useState(() => window.matchMedia?.(LG_QUERY).matches ?? false);
   useEffect(() => {
@@ -537,25 +610,107 @@ export default function OnboardingScreen({ onOpenLogin }) {
         className="public-header sticky top-0 z-30 w-full"
       >
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
-          <Logo subtitle="Research sample tracking" className="hidden sm:inline-flex" />
-          <Logo subtitle={null} className="sm:hidden" />
+          <button
+            type="button"
+            onClick={() => goToHomeSection(null)}
+            className="text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 rounded-lg"
+            aria-label="LabLedger Home"
+          >
+            <Logo subtitle="Research sample tracking" className="hidden sm:inline-flex" />
+            <Logo subtitle={null} className="sm:hidden" />
+          </button>
 
           {/* Desktop actions */}
-          <div className="hidden md:flex items-center gap-3">
-            <ThemeToggle />
-            {user ? (
-              <Button variant="primary" iconRight={ArrowRight} onClick={() => setShowOnboarding(false)}>
-                Enter workspace
-              </Button>
-            ) : (
-              <Button variant="primary" icon={LogIn} onClick={onOpenLogin}>
-                Sign in
-              </Button>
-            )}
+          <div className="hidden lg:flex items-center gap-5">
+            <nav aria-label="Primary" className="flex items-center gap-4 text-[13px] font-medium text-slate-600">
+              <button
+                type="button"
+                onClick={() => navigatePage('home')}
+                aria-current={activePage === 'home' ? 'page' : undefined}
+                className={`transition-colors rounded-md px-1.5 py-1 ${activePage === 'home' ? 'text-brand-600 font-semibold' : 'hover:text-brand-600'}`}
+              >
+                Home
+              </button>
+
+              {/* Platform dropdown: Features, How It Works, Solutions, Industries */}
+              <div className="relative" ref={platformMenuRef}>
+                <button
+                  type="button"
+                  onClick={() => setPlatformOpen((o) => !o)}
+                  aria-expanded={platformOpen}
+                  aria-haspopup="true"
+                  className={`inline-flex items-center gap-1 transition-colors rounded-md px-1.5 py-1 ${
+                    ['features', 'how-it-works', 'solutions', 'industries'].includes(activePage)
+                      ? 'text-brand-600 font-semibold'
+                      : 'hover:text-brand-600'
+                  }`}
+                >
+                  <span>Platform</span>
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${platformOpen ? 'rotate-180' : ''}`} />
+                </button>
+
+                {platformOpen && (
+                  <div className="popover-menu absolute left-0 mt-2 w-52 bg-white py-1.5 z-50">
+                    {[
+                      ['features', 'Features'],
+                      ['how-it-works', 'How It Works'],
+                      ['solutions', 'Solutions'],
+                      ['industries', 'Industries']
+                    ].map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => navigatePage(id)}
+                        className={`w-full text-left px-3.5 py-2 text-xs font-medium transition-colors ${
+                          activePage === id
+                            ? 'bg-brand-50 text-brand-700 font-semibold'
+                            : 'text-slate-700 hover:bg-slate-50 hover:text-brand-600'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {[
+                ['lab-3d', '3D Lab'],
+                ['security', 'Security'],
+                ['about', 'About Us'],
+                ['resources', 'Resources'],
+                ['contact', 'Contact']
+              ].map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => navigatePage(id)}
+                  aria-current={activePage === id ? 'page' : undefined}
+                  className={`transition-colors whitespace-nowrap rounded-md px-1.5 py-1 ${
+                    activePage === id ? 'text-brand-600 font-semibold' : 'hover:text-brand-600'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </nav>
+            <div className="h-4 w-px bg-slate-200" aria-hidden="true" />
+            <div className="flex items-center gap-2.5">
+              <ThemeToggle />
+              {user ? (
+                <Button variant="primary" size="sm" iconRight={ArrowRight} onClick={() => setShowOnboarding(false)}>
+                  Workspace
+                </Button>
+              ) : (
+                <Button variant="primary" size="sm" icon={LogIn} onClick={onOpenLogin}>
+                  Sign in
+                </Button>
+              )}
+            </div>
           </div>
 
-          {/* Mobile actions + menu trigger (< 768px) */}
-          <div className="flex md:hidden items-center gap-2">
+          {/* Mobile/Tablet actions + menu trigger (< 1024px) */}
+          <div className="flex lg:hidden items-center gap-2">
             <ThemeToggle />
             {user ? (
               <Button variant="primary" size="sm" iconRight={ArrowRight} onClick={() => setShowOnboarding(false)}>
@@ -581,7 +736,7 @@ export default function OnboardingScreen({ onOpenLogin }) {
 
       {/* Mobile navigation drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 md:hidden">
+        <div className="fixed inset-0 z-50 lg:hidden">
           <div
             onClick={handleCloseDrawer}
             className="fixed inset-0 bg-ink-950/60 drawer-backdrop"
@@ -604,6 +759,29 @@ export default function OnboardingScreen({ onOpenLogin }) {
               <p className="text-[13px] text-slate-600 leading-relaxed">
                 A digital logbook for research samples: what each one is, where it is stored, who moved it and what it was used for.
               </p>
+
+              <div>
+                <p className="px-1 mb-2 text-xs font-medium text-slate-500">Pages</p>
+                <div className="grid grid-cols-1 gap-1.5">
+                  {SITE_PAGES.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => {
+                        handleCloseDrawer();
+                        navigatePage(p.id);
+                      }}
+                      className={`px-3 py-2 rounded-lg text-xs font-semibold border text-left transition-colors ${
+                        activePage === p.id
+                          ? 'bg-brand-50 text-brand-700 border-brand-200'
+                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-brand-200'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
               <div>
                 <p className="px-1 mb-2 text-xs font-medium text-slate-500">Features</p>
@@ -649,13 +827,63 @@ export default function OnboardingScreen({ onOpenLogin }) {
         </div>
       )}
 
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+      {activePage === 'about' ? (
+        <AboutUsView
+          user={user}
+          onOpenLogin={onOpenLogin}
+          onEnterWorkspace={() => setShowOnboarding(false)}
+          onBackHome={() => navigatePage('home')}
+        />
+      ) : activePage === 'contact' ? (
+        <ContactUsView onBackHome={() => navigatePage('home')} />
+      ) : activePage === 'features' ? (
+        <FeaturesPage onBackHome={() => navigatePage('home')} onNavigate={navigatePage} onOpenLogin={onOpenLogin} />
+      ) : activePage === 'how-it-works' ? (
+        <HowItWorksPage onBackHome={() => navigatePage('home')} onNavigate={navigatePage} />
+      ) : activePage === 'solutions' ? (
+        <SolutionsPage onBackHome={() => navigatePage('home')} onNavigate={navigatePage} />
+      ) : activePage === 'industries' ? (
+        <IndustriesPage onBackHome={() => navigatePage('home')} onNavigate={navigatePage} />
+      ) : activePage === 'lab-3d' ? (
+        <Interactive3DLabPage onBackHome={() => navigatePage('home')} onNavigate={navigatePage} />
+      ) : activePage === 'security' ? (
+        <SecurityPage onBackHome={() => navigatePage('home')} onNavigate={navigatePage} />
+      ) : activePage === 'resources' ? (
+        <ResourcesPage onBackHome={() => navigatePage('home')} onNavigate={navigatePage} />
+      ) : (
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative">
         {/* Hero: text left, 3D sample box right (md and up) */}
-        <section className="py-14 sm:py-20 lg:py-24 grid md:grid-cols-2 gap-10 lg:gap-16 items-center">
+        <section className="relative py-14 sm:py-20 lg:py-24 grid md:grid-cols-2 gap-10 lg:gap-16 items-center">
+          {/* Subtle ambient radial glow & clinical dot texture behind hero */}
+          <div
+            className="pointer-events-none absolute -top-12 right-0 w-[440px] h-[440px] rounded-full bg-[radial-gradient(circle,rgba(225,29,72,0.09)_0%,rgba(244,63,94,0.03)_45%,transparent_72%)] blur-2xl -z-10"
+            aria-hidden="true"
+          />
+          <div
+            className="pointer-events-none absolute inset-0 opacity-[0.28] -z-10"
+            style={{
+              backgroundImage: 'radial-gradient(circle, rgba(225, 29, 72, 0.18) 1px, transparent 1px)',
+              backgroundSize: '26px 26px',
+              maskImage: 'radial-gradient(ellipse 80% 70% at 60% 45%, black 35%, transparent 100%)',
+              WebkitMaskImage: 'radial-gradient(ellipse 80% 70% at 60% 45%, black 35%, transparent 100%)',
+            }}
+            aria-hidden="true"
+          />
+
           <div className="text-center md:text-left">
-            <p className="text-sm font-medium text-slate-500">For research, biotech and biobank labs</p>
-            <h1 className="mt-3 text-3xl sm:text-5xl font-semibold tracking-tight text-slate-900 leading-[1.08]">
-              Total traceability for every laboratory specimen
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-50 border border-brand-200/80 text-brand-700 text-xs font-medium shadow-xs">
+              <span className="relative flex h-2 w-2" aria-hidden="true">
+                <span className="animate-radar absolute inline-flex h-full w-full rounded-full bg-brand-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-brand-600" />
+              </span>
+              <span>For research, biotech and biobank labs</span>
+            </div>
+
+            <h1 className="mt-4 font-display text-3xl sm:text-5xl font-bold tracking-tight text-slate-900 leading-[1.08]">
+              Total traceability for every{' '}
+              <span className="bg-gradient-to-r from-brand-600 via-rose-500 to-brand-700 bg-clip-text text-transparent">
+                laboratory specimen
+              </span>
             </h1>
             <p className="mt-5 text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl mx-auto md:mx-0">
               Replace spreadsheets and paper binders with an interactive digital logbook.
@@ -663,11 +891,11 @@ export default function OnboardingScreen({ onOpenLogin }) {
             </p>
             <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center md:justify-start">
               {user ? (
-                <Button variant="primary" size="lg" iconRight={ArrowRight} onClick={() => setShowOnboarding(false)} className="w-full sm:w-auto">
+                <Button variant="primary" size="lg" iconRight={ArrowRight} onClick={() => setShowOnboarding(false)} className="w-full sm:w-auto shadow-md shadow-brand-600/20">
                   Go to your workspace
                 </Button>
               ) : (
-                <Button variant="primary" size="lg" icon={LogIn} onClick={onOpenLogin} className="w-full sm:w-auto">
+                <Button variant="primary" size="lg" icon={LogIn} onClick={onOpenLogin} className="w-full sm:w-auto shadow-md shadow-brand-600/20">
                   Sign in with email
                 </Button>
               )}
@@ -681,9 +909,15 @@ export default function OnboardingScreen({ onOpenLogin }) {
             </div>
           </div>
 
-          <div className="hidden md:block relative h-[340px] lg:h-[420px]" aria-hidden={false}>
+          <div className="block relative h-[350px] sm:h-[390px] md:h-[440px] rounded-3xl border border-slate-200/80 bg-gradient-to-br from-white/70 via-brand-50/20 to-slate-50/70 shadow-sm overflow-hidden" aria-hidden={false}>
             {showHero3D && (
-              <Suspense fallback={null}>
+              <Suspense
+                fallback={
+                  <div className="absolute inset-0 flex items-center justify-center text-xs text-slate-400">
+                    Loading 3D lab…
+                  </div>
+                }
+              >
                 <HeroScene className="absolute inset-0" />
               </Suspense>
             )}
@@ -698,9 +932,10 @@ export default function OnboardingScreen({ onOpenLogin }) {
                 as="li"
                 key={f.label}
                 delay={i * 80}
-                className={`py-8 lg:py-10 px-2 sm:px-6 ${i % 2 === 1 ? 'border-l border-slate-200' : ''} ${i >= 2 ? 'border-t lg:border-t-0 border-slate-200' : ''} ${i === 2 ? 'lg:border-l' : ''}`}
+                className={`group relative py-8 lg:py-10 px-3 sm:px-6 transition-colors hover:bg-slate-50/70 ${i % 2 === 1 ? 'border-l border-slate-200' : ''} ${i >= 2 ? 'border-t lg:border-t-0 border-slate-200' : ''} ${i === 2 ? 'lg:border-l' : ''}`}
               >
-                <p className="text-3xl sm:text-4xl font-semibold tracking-tight text-slate-900 tabular-nums">{f.value}</p>
+                <span className="absolute top-0 left-0 right-0 h-[2px] bg-brand-600 scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left motion-reduce:transition-none" aria-hidden="true" />
+                <p className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 group-hover:text-brand-600 transition-colors tabular-nums">{f.value}</p>
                 <p className="mt-2 text-sm text-slate-500 leading-snug max-w-[220px]">{f.label}</p>
               </Reveal>
             ))}
@@ -759,7 +994,11 @@ export default function OnboardingScreen({ onOpenLogin }) {
                   );
                 })}
               </ol>
-              <div className="col-span-3 sticky top-24 self-start h-[420px] rounded-2xl border border-slate-200 bg-slate-50 overflow-hidden">
+              <div className="col-span-3 sticky top-24 self-start h-[420px] rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 via-white to-brand-50/20 shadow-sm overflow-hidden">
+                <div className="pointer-events-none absolute top-4 left-4 z-10 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/90 backdrop-blur-sm border border-slate-200/90 shadow-xs text-xs font-medium text-slate-700">
+                  <span className="w-2 h-2 rounded-full bg-brand-600" />
+                  <span>Step {activeStep + 1} of {STEPS.length} · {STEPS[activeStep]?.title}</span>
+                </div>
                 {storyNear && (
                   <Suspense fallback={null}>
                     <ScrollStory3D className="absolute inset-0" getProgress={getStoryProgress} />
@@ -807,10 +1046,11 @@ export default function OnboardingScreen({ onOpenLogin }) {
           </Reveal>
           <ul className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
             {ROLE_CARDS.map((r, i) => (
-              <Reveal as="li" key={r.role} delay={i * 80}>
-                <article className="h-full rounded-2xl border border-slate-200 bg-white p-6 transition-shadow duration-300 hover:shadow-lg">
+              <Reveal as="li" key={r.role} delay={i * 80} className="group">
+                <article className="relative h-full rounded-2xl border border-slate-200 bg-white p-6 overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-brand-200/80 motion-reduce:hover:translate-y-0">
+                  <span className="absolute top-0 inset-x-0 h-[3px] bg-gradient-to-r from-brand-600 to-rose-500 opacity-0 group-hover:opacity-100 transition-opacity duration-300" aria-hidden="true" />
                   <RoleBadge role={r.role} />
-                  <h3 className="mt-4 text-base font-semibold tracking-tight text-slate-900">{r.title}</h3>
+                  <h3 className="mt-4 text-base font-semibold tracking-tight text-slate-900 group-hover:text-brand-700 transition-colors">{r.title}</h3>
                   <ul className="mt-4 space-y-2.5">
                     {r.can.map((c) => (
                       <li key={c} className="flex items-start gap-2.5 text-sm text-slate-600">
@@ -828,8 +1068,12 @@ export default function OnboardingScreen({ onOpenLogin }) {
         {/* Closing call to action: a dark band that stays dark in both themes */}
         <section aria-labelledby="cta-heading" className="py-20 lg:py-28">
           <Reveal>
-            <div className="relative overflow-hidden rounded-3xl bg-ink-900 border border-ink-800 dark:bg-ink-800 dark:border-ink-700 px-6 py-12 sm:px-12 lg:px-16 lg:py-16">
-              {/* Subtle slot-grid texture, echoing a cryo box */}
+            <div className="relative overflow-hidden rounded-3xl bg-ink-900 border border-ink-800 dark:bg-ink-800 dark:border-ink-700 px-6 py-12 sm:px-12 lg:px-16 lg:py-16 shadow-xl">
+              {/* Subtle brand glow + slot-grid texture, echoing a cryo box */}
+              <div
+                className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_20%,rgba(225,29,72,0.22),transparent_55%)]"
+                aria-hidden="true"
+              />
               <div
                 className="absolute inset-y-0 right-0 w-1/2 text-white opacity-[0.07] hidden md:block"
                 style={{ backgroundImage: 'radial-gradient(circle, currentColor 1.5px, transparent 1.6px)', backgroundSize: '22px 22px' }}
@@ -866,22 +1110,47 @@ export default function OnboardingScreen({ onOpenLogin }) {
           </Reveal>
         </section>
       </main>
+      )}
 
       {/* Footer */}
       <footer className="w-full border-t border-slate-200">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-2 md:grid-cols-4 gap-8">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-2 md:grid-cols-5 gap-8">
           <div className="col-span-2">
             <Logo subtitle={null} />
             <p className="mt-3 text-sm text-slate-500 leading-relaxed max-w-xs">
               A digital logbook for research samples: where each one is, who moved it, and what it was used for.
             </p>
           </div>
-          <nav aria-label="Product">
-            <p className="text-sm font-medium text-slate-900">Product</p>
+          <nav aria-label="Platform">
+            <p className="text-sm font-medium text-slate-900">Platform</p>
             <ul className="mt-3 space-y-2 text-sm">
-              {[['Features', 'features-heading'], ['How it works', 'how-heading'], ['Roles', 'roles-heading']].map(([label, id]) => (
+              {[
+                ['home', 'Home'],
+                ['features', 'Features'],
+                ['how-it-works', 'How It Works'],
+                ['solutions', 'Solutions'],
+                ['industries', 'Industries']
+              ].map(([id, label]) => (
                 <li key={id}>
-                  <button type="button" onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="text-slate-500 hover:text-slate-900 transition-colors">
+                  <button type="button" onClick={() => navigatePage(id)} className="text-slate-500 hover:text-slate-900 transition-colors">
+                    {label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <nav aria-label="Explore">
+            <p className="text-sm font-medium text-slate-900">Explore</p>
+            <ul className="mt-3 space-y-2 text-sm">
+              {[
+                ['lab-3d', 'Interactive 3D Lab'],
+                ['security', 'Security'],
+                ['about', 'About Us'],
+                ['resources', 'Resources / FAQ'],
+                ['contact', 'Contact / Demo']
+              ].map(([id, label]) => (
+                <li key={id}>
+                  <button type="button" onClick={() => navigatePage(id)} className="text-slate-500 hover:text-slate-900 transition-colors">
                     {label}
                   </button>
                 </li>

@@ -13,8 +13,9 @@ import TubeModel from './TubeModel';
 import { useHoverCursor } from './core';
 
 export const SLOT = 1.25;
-export const BOX_H = 0.9;
-const TUBE_SCALE = 0.62;
+export const BOX_H = 0.85;
+const TUBE_SCALE = 0.72;
+const TUBE_SINK = 0.36;
 const ROW_LETTERS = 'ABCDEFGHIJKLMNOP';
 
 export function boxSize(rows, cols) {
@@ -53,24 +54,25 @@ function SlotHoles({ rows, cols, occupied, color }) {
   );
 }
 
-/* One interactive tube that lifts slightly on hover */
-function BoxTube({ tube, rows, cols, color, glassColor, interactive, hovered, selected, onHover, onClick, reduced }) {
+/* One interactive tube that lifts slightly on hover or when uncapped */
+function BoxTube({ tube, rows, cols, color, glassColor, interactive, openOnClick, isOpen, hovered, selected, onHover, onClick, reduced }) {
   const group = useRef();
   const { invalidate } = useThree();
   const [x, y, z] = slotPosition(tube.row, tube.col, rows, cols);
-  const lift = hovered || selected ? 0.55 : 0;
-  useEffect(() => { invalidate(); }, [lift, invalidate]);
+  const lift = isOpen ? 0.68 : (hovered || selected ? 0.48 : 0);
+  useEffect(() => { invalidate(); }, [lift, isOpen, invalidate]);
   useFrame((_, dt) => {
     if (!group.current) return;
     const cur = group.current.position.y;
-    const target = y - 0.55 + lift;
+    const target = y - TUBE_SINK + lift;
     if (reduced) { group.current.position.y = target; return; }
     const next = cur + (target - cur) * (1 - Math.exp(-12 * Math.min(dt, 0.05)));
     group.current.position.y = Math.abs(target - next) < 0.001 ? target : next;
     if (group.current.position.y !== target) invalidate();
   });
 
-  const handlers = interactive
+  const canPointer = interactive || openOnClick || Boolean(onClick);
+  const handlers = canPointer
     ? {
         onPointerOver: (e) => { e.stopPropagation(); onHover?.(tube); },
         onPointerOut: (e) => { e.stopPropagation(); onHover?.(null); },
@@ -79,8 +81,16 @@ function BoxTube({ tube, rows, cols, color, glassColor, interactive, hovered, se
     : {};
 
   return (
-    <group ref={group} position={[x, y - 0.55, z]} {...handlers}>
-      <TubeModel scale={TUBE_SCALE} fill={0.62} color={color} glassColor={glassColor} highlight={hovered || selected} />
+    <group ref={group} position={[x, y - TUBE_SINK, z]} {...handlers}>
+      <TubeModel
+        scale={TUBE_SCALE}
+        fill={0.62}
+        color={color}
+        glassColor={glassColor}
+        highlight={hovered || selected || isOpen}
+        open={isOpen}
+        reduced={reduced}
+      />
       {interactive && hovered && (
         <Html position={[0, 2.2, 0]} center distanceFactor={5} zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
           <div className="whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs shadow-lg">
@@ -104,12 +114,78 @@ function BoxTube({ tube, rows, cols, color, glassColor, interactive, hovered, se
  *  selectedId:   highlight one tube
  *  showLabels:   row letters / column numbers along the edges
  */
-export default function CryoBoxModel({ rows = 9, cols = 9, tubes = [], colors, interactive = false, onTubeClick, selectedId, showLabels = false, labelScale = 5, reduced = false, lidColor, ...groupProps }) {
+function EmptySlotTargets({ rows, cols, occupied, brandColor, onEmptySlotClick }) {
+  const [hoveredSlot, setHoveredSlot] = useState(null);
+  useHoverCursor(Boolean(hoveredSlot));
+
+  const emptyCoords = useMemo(() => {
+    const list = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (!occupied.has(`${r}:${c}`)) list.push([r, c]);
+      }
+    }
+    return list;
+  }, [rows, cols, occupied]);
+
+  return (
+    <group>
+      {emptyCoords.map(([r, c]) => {
+        const key = `${r}:${c}`;
+        const [x, , z] = slotPosition(r, c, rows, cols);
+        const isHovered = hoveredSlot === key;
+        return (
+          <group key={key} position={[x, BOX_H + 0.012, z]}>
+            <mesh
+              rotation={[-Math.PI / 2, 0, 0]}
+              onPointerOver={(e) => { e.stopPropagation(); setHoveredSlot(key); }}
+              onPointerOut={(e) => { e.stopPropagation(); setHoveredSlot(null); }}
+              onClick={(e) => { e.stopPropagation(); onEmptySlotClick?.({ row: r, col: c }); }}
+            >
+              <circleGeometry args={[0.42, 24]} />
+              <meshBasicMaterial
+                color={brandColor}
+                transparent
+                opacity={isHovered ? 0.35 : 0.08}
+                depthWrite={false}
+              />
+            </mesh>
+            <mesh rotation={[-Math.PI / 2, 0, 0]}>
+              <ringGeometry args={[0.32, 0.39, 24]} />
+              <meshBasicMaterial
+                color={brandColor}
+                transparent
+                opacity={isHovered ? 0.95 : 0.4}
+                side={THREE.DoubleSide}
+              />
+            </mesh>
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+export default function CryoBoxModel({ rows = 9, cols = 9, tubes = [], colors, interactive = false, openOnClick = false, highlightEmptySlots = false, onTubeClick, onEmptySlotClick, selectedId, showLabels = false, labelScale = 5, reduced = false, lidColor, ...groupProps }) {
   const [hoveredId, setHoveredId] = useState(null);
-  useHoverCursor(interactive && Boolean(hoveredId));
+  const [openIds, setOpenIds] = useState(() => new Set());
+  useHoverCursor((interactive || openOnClick || Boolean(onTubeClick)) && Boolean(hoveredId));
   const { width, depth } = boxSize(rows, cols);
   const placed = useMemo(() => tubes.filter((t) => t.row != null && t.col != null && t.row < rows && t.col < cols), [tubes, rows, cols]);
   const occupied = useMemo(() => new Set(placed.map((t) => `${t.row}:${t.col}`)), [placed]);
+
+  const handleTubeClick = (tube) => {
+    const key = tube._id || `${tube.row}:${tube.col}`;
+    if (openOnClick) {
+      setOpenIds((prev) => {
+        const next = new Set(prev);
+        if (next.has(key)) next.delete(key);
+        else next.add(key);
+        return next;
+      });
+    }
+    onTubeClick?.(tube);
+  };
 
   return (
     <group {...groupProps}>
@@ -125,22 +201,37 @@ export default function CryoBoxModel({ rows = 9, cols = 9, tubes = [], colors, i
 
       <SlotHoles rows={rows} cols={cols} occupied={occupied} color={colors.isDark ? '#1e293b' : colors.n300} />
 
-      {placed.map((t) => (
-        <BoxTube
-          key={t._id || `${t.row}:${t.col}`}
-          tube={t}
+      {highlightEmptySlots && onEmptySlotClick && (
+        <EmptySlotTargets
           rows={rows}
           cols={cols}
-          color={colors.typeColor(t.type)}
-          glassColor={colors.glass}
-          interactive={interactive}
-          hovered={hoveredId === (t._id || `${t.row}:${t.col}`)}
-          selected={selectedId && selectedId === t._id}
-          onHover={(tube) => setHoveredId(tube ? (tube._id || `${tube.row}:${tube.col}`) : null)}
-          onClick={onTubeClick}
-          reduced={reduced}
+          occupied={occupied}
+          brandColor={colors.brand}
+          onEmptySlotClick={onEmptySlotClick}
         />
-      ))}
+      )}
+
+      {placed.map((t) => {
+        const key = t._id || `${t.row}:${t.col}`;
+        return (
+          <BoxTube
+            key={key}
+            tube={t}
+            rows={rows}
+            cols={cols}
+            color={colors.typeColor(t.type)}
+            glassColor={colors.glass}
+            interactive={interactive}
+            openOnClick={openOnClick}
+            isOpen={openIds.has(key)}
+            hovered={hoveredId === key}
+            selected={selectedId && selectedId === t._id}
+            onHover={(tube) => setHoveredId(tube ? (tube._id || `${tube.row}:${tube.col}`) : null)}
+            onClick={handleTubeClick}
+            reduced={reduced}
+          />
+        );
+      })}
 
       {showLabels && (
         <>

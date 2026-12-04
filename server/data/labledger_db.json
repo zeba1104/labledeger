@@ -131,13 +131,13 @@
         "position": "A1"
       },
       "storagePath": "Main Bio-Repository 104 > Ultra-Low Cryo Freezer (-80°C #1) > Shelf 1 > Rack Alpha > CryoBox Red #1 > Position A1",
-      "status": "Stored",
+      "status": "Disposed",
       "notes": "Collected under IRB Protocol #2025-089. Fasting donor.",
       "registeredBy": "Dr. Anita Rao",
       "registeredRole": "Researcher",
       "qrCodeData": "data:image/png;base64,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",
       "createdAt": "2026-02-01T10:15:00Z",
-      "updatedAt": "2026-02-01T10:15:00Z",
+      "updatedAt": "2026-12-01T07:26:11.579Z",
       "expiryDate": "2026-11-15T09:00:00.000Z",
       "qrUrl": "http://localhost:3000/samples/LAB-2026-0001"
     },
@@ -189,13 +189,13 @@
         "position": "A3"
       },
       "storagePath": "Main Bio-Repository 104 > Ultra-Low Cryo Freezer (-80°C #1) > Shelf 1 > Rack Alpha > CryoBox Red #1 > Position A3",
-      "status": "Stored",
+      "status": "Disposed",
       "notes": "RNase-free water solution. Keep on dry ice during processing.",
       "registeredBy": "Dr. Anita Rao",
       "registeredRole": "Researcher",
       "qrCodeData": "data:image/png;base64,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",
       "createdAt": "2026-02-05T09:10:00Z",
-      "updatedAt": "2026-02-05T09:10:00Z",
+      "updatedAt": "2026-12-01T07:26:03.586Z",
       "expiryDate": "2026-11-25T11:00:00.000Z",
       "qrUrl": "http://localhost:3000/samples/LAB-2026-0003"
     },
@@ -217,14 +217,14 @@
         "boxId": "BOX-02",
         "position": "B1"
       },
-      "storagePath": "Main Bio-Repository 104 > Ultra-Low Cryo Freezer (-80°C #1) > Shelf 2 > Rack Beta > CryoBox Blue #2 > Position B1",
-      "status": "Stored",
+      "storagePath": "Ultra-Row Freezer >2 ",
+      "status": "Disposed",
       "notes": "Calibrated standard for ELISA microplate assays.",
       "registeredBy": "Ravi Patel",
       "registeredRole": "Technician",
       "qrCodeData": "data:image/png;base64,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",
       "createdAt": "2026-02-08T14:20:00Z",
-      "updatedAt": "2026-02-08T14:20:00Z",
+      "updatedAt": "2026-12-01T09:49:34.075Z",
       "expiryDate": "2026-11-27T14:00:00.000Z",
       "qrUrl": "http://localhost:3000/samples/LAB-2026-0004"
     },
@@ -247,13 +247,13 @@
         "position": "A1"
       },
       "storagePath": "Genomics Clean Suite 202 > Enzyme & Reagent Freezer (-20°C) > Shelf 1 > Rack Gamma > PCR Reagents Box #3 > Position A1",
-      "status": "Stored",
+      "status": "Disposed",
       "notes": "50% glycerol storage buffer. Do not freeze-thaw repeatedly.",
       "registeredBy": "Ravi Patel",
       "registeredRole": "Technician",
       "qrCodeData": "data:image/png;base64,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",
       "createdAt": "2026-02-09T16:00:00Z",
-      "updatedAt": "2026-02-10T11:22:00Z",
+      "updatedAt": "2026-12-01T07:25:57.026Z",
       "expiryDate": "2026-11-30T18:00:00.000Z",
       "qrUrl": "http://localhost:3000/samples/LAB-2026-0005"
     },
@@ -276,13 +276,13 @@
         "position": "C4"
       },
       "storagePath": "Main Bio-Repository 104 > Ultra-Low Cryo Freezer (-80°C #1) > Shelf 2 > Rack Beta > CryoBox Blue #2 > Position C4",
-      "status": "Stored",
+      "status": "In Transit",
       "notes": "Passage 4. Thaw at 37°C water bath for exactly 90 seconds.",
       "registeredBy": "Dr. Sarah Chen",
       "registeredRole": "Admin",
       "qrCodeData": "data:image/png;base64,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",
       "createdAt": "2026-02-11T12:00:00Z",
-      "updatedAt": "2026-02-11T12:00:00Z",
+      "updatedAt": "2026-12-01T07:12:41.786Z",
       "expiryDate": "2027-08-01T00:00:00.000Z",
       "qrUrl": "http://localhost:3000/samples/LAB-2026-0006"
     },
@@ -301,15 +301,41 @@
         "boxId": "BOX-01"
       },
       "storagePath": "Ultra-Low Backup Freezer (-80�C #2) > Shelf 2 > Rack Beta > Box 2 > Pos D4",
-      "status": "In Transit",
+      "status": "Disposed",
       "notes": "Saliva collected in viral transport medium. Aliquot 2 of 4.",
       "registeredBy": "Dr. Sarah Chen",
       "registeredRole": "Admin",
       "qrCodeData": "data:image/png;base64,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",
       "createdAt": "2026-11-23T10:30:10.262Z",
-      "updatedAt": "2026-11-28T10:02:33.992Z",
+      "updatedAt": "2026-12-01T07:26:26.069Z",
       "expiryDate": "2027-03-30T00:00:00.000Z",
       "qrUrl": "http://localhost:3000/samples/LAB-2026-1007"
+    },
+    {
+      "_id": "SMP-MX4IJYOZ",
+      "sampleId": "LAB-2026-1008",
+      "name": "Patient1105",
+      "type": "DNA",
+      "quantity": 1,
+      "unit": "µl",
+      "concentration": "N/A",
+      "donorId": "N/A",
+      "temperatureReq": "-20°C",
+      "storageLocation": {
+        "boxId": "BOX-02",
+        "position": "B1"
+      },
+      "storagePath": "Main Bio-Repository 104 > Ultra-Low Cryo Freezer (-80°C #1) > Shelf 2 (Mid) > Rack Beta > CryoBox Blue #2 (9x9) > Position B1",
+      "status": "Disposed",
+      "notes": "",
+      "expiryDate": "2026-12-06T00:00:00.000Z",
+      "containerVolumeMl": 5,
+      "registeredBy": "Dr. Sarah Chen",
+      "registeredRole": "Admin",
+      "qrCodeData": "data:image/png;base64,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",
+      "qrUrl": "http://localhost:3000/samples/LAB-2026-1008",
+      "createdAt": "2026-12-01T09:47:36.426Z",
+      "updatedAt": "2026-12-01T09:48:12.601Z"
     }
   ],
   "storageNodes": [
@@ -450,6 +476,20 @@
     }
   ],
   "transfers": [
+    {
+      "_id": "TRF-MX4IMHF6",
+      "sampleId": "LAB-2026-0004",
+      "sampleName": "Human Serum Albumin Reference",
+      "sourceLocation": "Main Bio-Repository 104 > Ultra-Low Cryo Freezer (-80°C #1) > Shelf 2 > Rack Beta > CryoBox Blue #2 > Position B1",
+      "targetLocation": "Ultra-Row Freezer >2 ",
+      "movedBy": "Dr. Sarah Chen",
+      "movedRole": "Admin",
+      "custodian": "Dr. Sarah Chen",
+      "reason": "experiment",
+      "date": "2026-12-01T09:49:34.003Z",
+      "status": "Completed",
+      "approvedBy": "Dr. Sarah Chen"
+    },
     {
       "_id": "TRF-0042-1",
       "sampleId": "LAB-2026-0042",
@@ -623,6 +663,464 @@
     }
   ],
   "auditLogs": [
+    {
+      "_id": "AUD-1796213971556-5z42q",
+      "action": "LOGIN",
+      "performedBy": "Dr. Sarah Chen",
+      "performedRole": "Admin",
+      "entityType": "User",
+      "entityId": "USR-001",
+      "details": "Dr. Sarah Chen (Admin) logged into LabLedger",
+      "changes": null,
+      "timestamp": "2026-12-02T12:19:31.556Z",
+      "ipAddress": "::1"
+    },
+    {
+      "_id": "AUD-1796212600967-oo1v2",
+      "action": "LOGIN",
+      "performedBy": "Dr. Sarah Chen",
+      "performedRole": "Admin",
+      "entityType": "User",
+      "entityId": "USR-001",
+      "details": "Dr. Sarah Chen (Admin) logged into LabLedger",
+      "changes": null,
+      "timestamp": "2026-12-02T11:56:40.967Z",
+      "ipAddress": "::1"
+    },
+    {
+      "_id": "AUD-1796118908278-zbqkx",
+      "action": "LOGIN",
+      "performedBy": "Ravi Patel",
+      "performedRole": "Technician",
+      "entityType": "User",
+      "entityId": "USR-003",
+      "details": "Ravi Patel (Technician) logged into LabLedger",
+      "changes": null,
+      "timestamp": "2026-12-01T09:55:08.278Z",
+      "ipAddress": "::1"
+    },
+    {
+      "_id": "AUD-1796118843593-2rork",
+      "action": "LOGIN",
+      "performedBy": "Dr. Marcus Vance",
+      "performedRole": "Viewer",
+      "entityType": "User",
+      "entityId": "USR-004",
+      "details": "Dr. Marcus Vance (Viewer) logged into LabLedger",
+      "changes": null,
+      "timestamp": "2026-12-01T09:54:03.597Z",
+      "ipAddress": "::1"
+    },
+    {
+      "_id": "AUD-1796118574244-xbn1l",
+      "action": "TRANSFER_SAMPLE",
+      "performedBy": "Dr. Sarah Chen",
+      "performedRole": "Admin",
+      "entityType": "Transfer",
+      "entityId": "TRF-MX4IMHF6",
+      "details": "Sample LAB-2026-0004 moved from Main Bio-Repository 104 > Ultra-Low Cryo Freezer (-80°C #1) > Shelf 2 > Rack Beta > CryoBox Blue #2 > Position B1 to Ultra-Row Freezer >2  by Dr. Sarah Chen, reason: experiment",
+      "changes": {
+        "old": {
+          "location": "Main Bio-Repository 104 > Ultra-Low Cryo Freezer (-80°C #1) > Shelf 2 > Rack Beta > CryoBox Blue #2 > Position B1"
+        },
+        "new": {
+          "location": "Ultra-Row Freezer >2 ",
+          "custodian": "Dr. Sarah Chen"
+        }
+      },
+      "timestamp": "2026-12-01T09:49:34.244Z",
+      "ipAddress": "::1"
+    },
+    {
+      "_id": "AUD-1796118492615-qxu7g",
+      "action": "UPDATE_SAMPLE",
+      "performedBy": "Dr. Sarah Chen",
+      "performedRole": "Admin",
+      "entityType": "Sample",
+      "entityId": "LAB-2026-1008",
+      "details": "Dr. Sarah Chen changed status of LAB-2026-1008 to Disposed",
+      "changes": {
+        "old": {
+          "quantity": 1,
+          "status": "Depleted"
+        },
+        "new": {
+          "quantity": 1,
+          "status": "Disposed"
+        }
+      },
+      "timestamp": "2026-12-01T09:48:12.615Z",
+      "ipAddress": "::1"
+    },
+    {
+      "_id": "AUD-1796118485622-e3921",
+      "action": "UPDATE_SAMPLE",
+      "performedBy": "Dr. Sarah Chen",
+      "performedRole": "Admin",
+      "entityType": "Sample",
+      "entityId": "LAB-2026-1008",
+      "details": "Dr. Sarah Chen changed status of LAB-2026-1008 to Depleted",
+      "changes": {
+        "old": {
+          "quantity": 1,
+          "status": "Quarantined"
+        },
+        "new": {
+          "quantity": 1,
+          "status": "Depleted"
+        }
+      },
+      "timestamp": "2026-12-01T09:48:05.622Z",
+      "ipAddress": "::1"
+    },
+    {
+      "_id": "AUD-1796118483555-zsvbj",
+      "action": "UPDATE_SAMPLE",
+      "performedBy": "Dr. Sarah Chen",
+      "performedRole": "Admin",
+      "entityType": "Sample",
+      "entityId": "LAB-2026-1008",
+      "details": "Dr. Sarah Chen changed status of LAB-2026-1008 to Quarantined",
+      "changes": {
+        "old": {
+          "quantity": 1,
+          "status": "In Transit"
+        },
+        "new": {
+          "quantity": 1,
+          "status": "Quarantined"
+        }
+      },
+      "timestamp": "2026-12-01T09:48:03.555Z",
+      "ipAddress": "::1"
+    },
+    {
+      "_id": "AUD-1796118475666-grra8",
+      "action": "UPDATE_SAMPLE",
+      "performedBy": "Dr. Sarah Chen",
+      "performedRole": "Admin",
+      "entityType": "Sample",
+      "entityId": "LAB-2026-1008",
+      "details": "Dr. Sarah Chen changed status of LAB-2026-1008 to In Transit",
+      "changes": {
+        "old": {
+          "quantity": 1,
+          "status": "Stored"
+        },
+        "new": {
+          "quantity": 1,
+          "status": "In Transit"
+        }
+      },
+      "timestamp": "2026-12-01T09:47:55.666Z",
+      "ipAddress": "::1"
+    },
+    {
+      "_id": "AUD-1796118456506-c4km3",
+      "action": "CREATE_SAMPLE",
+      "performedBy": "Dr. Sarah Chen",
+      "performedRole": "Admin",
+      "entityType": "Sample",
+      "entityId": "LAB-2026-1008",
+      "details": "Dr. Sarah Chen registered sample LAB-2026-1008 (Patient1105) at Main Bio-Repository 104 > Ultra-Low Cryo Freezer (-80°C #1) > Shelf 2 (Mid) > Rack Beta > CryoBox Blue #2 (9x9) > Position B1",
+      "changes": null,
+      "timestamp": "2026-12-01T09:47:36.506Z",
+      "ipAddress": "::1"
+    },
+    {
+      "_id": "AUD-1796118230024-mk0s4",
+      "action": "LOGIN",
+      "performedBy": "Dr. Sarah Chen",
+      "performedRole": "Admin",
+      "entityType": "User",
+      "entityId": "USR-001",
+      "details": "Dr. Sarah Chen (Admin) logged into LabLedger",
+      "changes": null,
+      "timestamp": "2026-12-01T09:43:50.024Z",
+      "ipAddress": "::1"
+    },
+    {
+      "_id": "AUD-1796110385201-7eqia",
+      "action": "LOGIN",
+      "performedBy": "Dr. Marcus Vance",
+      "performedRole": "Viewer",
+      "entityType": "User",
+      "entityId": "USR-004",
+      "details": "Dr. Marcus Vance (Viewer) logged into LabLedger",
+      "changes": null,
+      "timestamp": "2026-12-01T07:33:05.201Z",
+      "ipAddress": "::1"
+    },
+    {
+      "_id": "AUD-1796110040346-g9gb3",
+      "action": "LOGIN",
+      "performedBy": "Dr. Sarah Chen",
+      "performedRole": "Admin",
+      "entityType": "User",
+      "entityId": "USR-001",
+      "details": "Dr. Sarah Chen (Admin) logged into LabLedger",
+      "changes": null,
+      "timestamp": "2026-12-01T07:27:20.346Z",
+      "ipAddress": "::1"
+    },
+    {
+      "_id": "AUD-1796109986098-9slu7",
+      "action": "UPDATE_SAMPLE",
+      "performedBy": "Ravi Patel",
+      "performedRole": "Technician",
+      "entityType": "Sample",
+      "entityId": "LAB-2026-1007",
+      "details": "Ravi Patel changed status of LAB-2026-1007 to Disposed",
+      "changes": {
+        "old": {
+          "quantity": 1.8,
+          "status": "Quarantined"
+        },
+        "new": {
+          "quantity": 1.8,
+          "status": "Disposed"
+        }
+      },
+      "timestamp": "2026-12-01T07:26:26.098Z",
+      "ipAddress": "::1"
+    },
+    {
+      "_id": "AUD-1796109977171-odtal",
+      "action": "UPDATE_SAMPLE",
+      "performedBy": "Ravi Patel",
+      "performedRole": "Technician",
+      "entityType": "Sample",
+      "entityId": "LAB-2026-1007",
+      "details": "Ravi Patel changed status of LAB-2026-1007 to Quarantined",
+      "changes": {
+        "old": {
+          "quantity": 1.8,
+          "status": "Disposed"
+        },
+        "new": {
+          "quantity": 1.8,
+          "status": "Quarantined"
+        }
+      },
+      "timestamp": "2026-12-01T07:26:17.171Z",
+      "ipAddress": "::1"
+    },
+    {
+      "_id": "AUD-1796109971589-wof7x",
+      "action": "UPDATE_SAMPLE",
+      "performedBy": "Ravi Patel",
+      "performedRole": "Technician",
+      "entityType": "Sample",
+      "entityId": "LAB-2026-0001",
+      "details": "Ravi Patel changed status of LAB-2026-0001 to Disposed",
+      "changes": {
+        "old": {
+          "quantity": 10.5,
+          "status": "Stored"
+        },
+        "new": {
+          "quantity": 10.5,
+          "status": "Disposed"
+        }
+      },
+      "timestamp": "2026-12-01T07:26:11.589Z",
+      "ipAddress": "::1"
+    },
+    {
+      "_id": "AUD-1796109969178-16ptc",
+      "action": "UPDATE_SAMPLE",
+      "performedBy": "Ravi Patel",
+      "performedRole": "Technician",
+      "entityType": "Sample",
+      "entityId": "LAB-2026-0004",
+      "details": "Ravi Patel changed status of LAB-2026-0004 to Disposed",
+      "changes": {
+        "old": {
+          "quantity": 5,
+          "status": "Stored"
+        },
+        "new": {
+          "quantity": 5,
+          "status": "Disposed"
+        }
+      },
+      "timestamp": "2026-12-01T07:26:09.178Z",
+      "ipAddress": "::1"
+    },
+    {
+      "_id": "AUD-1796109963605-9tdag",
+      "action": "UPDATE_SAMPLE",
+      "performedBy": "Ravi Patel",
+      "performedRole": "Technician",
+      "entityType": "Sample",
+      "entityId": "LAB-2026-0003",
+      "details": "Ravi Patel changed status of LAB-2026-0003 to Disposed",
+      "changes": {
+        "old": {
+          "quantity": 40,
+          "status": "Stored"
+        },
+        "new": {
+          "quantity": 40,
+          "status": "Disposed"
+        }
+      },
+      "timestamp": "2026-12-01T07:26:03.605Z",
+      "ipAddress": "::1"
+    },
+    {
+      "_id": "AUD-1796109957039-sn0wb",
+      "action": "UPDATE_SAMPLE",
+      "performedBy": "Ravi Patel",
+      "performedRole": "Technician",
+      "entityType": "Sample",
+      "entityId": "LAB-2026-0005",
+      "details": "Ravi Patel changed status of LAB-2026-0005 to Disposed",
+      "changes": {
+        "old": {
+          "quantity": 350,
+          "status": "Stored"
+        },
+        "new": {
+          "quantity": 350,
+          "status": "Disposed"
+        }
+      },
+      "timestamp": "2026-12-01T07:25:57.039Z",
+      "ipAddress": "::1"
+    },
+    {
+      "_id": "AUD-1796109640137-4uxcy",
+      "action": "LOGIN",
+      "performedBy": "Dr. Anita Rao",
+      "performedRole": "Researcher",
+      "entityType": "User",
+      "entityId": "USR-002",
+      "details": "Dr. Anita Rao (Researcher) logged into LabLedger",
+      "changes": null,
+      "timestamp": "2026-12-01T07:20:40.137Z",
+      "ipAddress": "::1"
+    },
+    {
+      "_id": "AUD-1796109329496-tubrr",
+      "action": "LOGIN",
+      "performedBy": "Ravi Patel",
+      "performedRole": "Technician",
+      "entityType": "User",
+      "entityId": "USR-003",
+      "details": "Ravi Patel (Technician) logged into LabLedger",
+      "changes": null,
+      "timestamp": "2026-12-01T07:15:29.496Z",
+      "ipAddress": "::1"
+    },
+    {
+      "_id": "AUD-1796109161822-oemin",
+      "action": "UPDATE_SAMPLE",
+      "performedBy": "Dr. Anita Rao",
+      "performedRole": "Researcher",
+      "entityType": "Sample",
+      "entityId": "LAB-2026-0006",
+      "details": "Dr. Anita Rao changed status of LAB-2026-0006 to In Transit",
+      "changes": {
+        "old": {
+          "quantity": 4,
+          "status": "Stored"
+        },
+        "new": {
+          "quantity": 4,
+          "status": "In Transit"
+        }
+      },
+      "timestamp": "2026-12-01T07:12:41.822Z",
+      "ipAddress": "::1"
+    },
+    {
+      "_id": "AUD-1796109154596-l7aoo",
+      "action": "UPDATE_SAMPLE",
+      "performedBy": "Dr. Anita Rao",
+      "performedRole": "Researcher",
+      "entityType": "Sample",
+      "entityId": "LAB-2026-1007",
+      "details": "Dr. Anita Rao changed status of LAB-2026-1007 to Disposed",
+      "changes": {
+        "old": {
+          "quantity": 1.8,
+          "status": "Depleted"
+        },
+        "new": {
+          "quantity": 1.8,
+          "status": "Disposed"
+        }
+      },
+      "timestamp": "2026-12-01T07:12:34.596Z",
+      "ipAddress": "::1"
+    },
+    {
+      "_id": "AUD-1796109153024-i05zc",
+      "action": "UPDATE_SAMPLE",
+      "performedBy": "Dr. Anita Rao",
+      "performedRole": "Researcher",
+      "entityType": "Sample",
+      "entityId": "LAB-2026-1007",
+      "details": "Dr. Anita Rao changed status of LAB-2026-1007 to Depleted",
+      "changes": {
+        "old": {
+          "quantity": 1.8,
+          "status": "Quarantined"
+        },
+        "new": {
+          "quantity": 1.8,
+          "status": "Depleted"
+        }
+      },
+      "timestamp": "2026-12-01T07:12:33.025Z",
+      "ipAddress": "::1"
+    },
+    {
+      "_id": "AUD-1796109150714-o1fhw",
+      "action": "UPDATE_SAMPLE",
+      "performedBy": "Dr. Anita Rao",
+      "performedRole": "Researcher",
+      "entityType": "Sample",
+      "entityId": "LAB-2026-1007",
+      "details": "Dr. Anita Rao changed status of LAB-2026-1007 to Quarantined",
+      "changes": {
+        "old": {
+          "quantity": 1.8,
+          "status": "In Transit"
+        },
+        "new": {
+          "quantity": 1.8,
+          "status": "Quarantined"
+        }
+      },
+      "timestamp": "2026-12-01T07:12:30.714Z",
+      "ipAddress": "::1"
+    },
+    {
+      "_id": "AUD-1796109041425-o8g8d",
+      "action": "LOGIN",
+      "performedBy": "Dr. Anita Rao",
+      "performedRole": "Researcher",
+      "entityType": "User",
+      "entityId": "USR-002",
+      "details": "Dr. Anita Rao (Researcher) logged into LabLedger",
+      "changes": null,
+      "timestamp": "2026-12-01T07:10:41.425Z",
+      "ipAddress": "::1"
+    },
+    {
+      "_id": "AUD-1796107928998-db7nx",
+      "action": "LOGIN",
+      "performedBy": "Dr. Sarah Chen",
+      "performedRole": "Admin",
+      "entityType": "User",
+      "entityId": "USR-001",
+      "details": "Dr. Sarah Chen (Admin) logged into LabLedger",
+      "changes": null,
+      "timestamp": "2026-12-01T06:52:08.998Z",
+      "ipAddress": "::1"
+    },
     {
       "_id": "AUD-1796105164406-w9blq",
       "action": "LOGIN",
@@ -1353,5 +1851,18 @@
       "aliquots",
       "plates"
     ]
-  }
+  },
+  "contacts": [
+    {
+      "_id": "CNT-1796212662543",
+      "ticketId": "INQ-2026-0001",
+      "name": "Test Researcher",
+      "email": "test@yopmail.com",
+      "organization": "Genomics Lab",
+      "topic": "Lab Onboarding",
+      "message": "Testing contact endpoint connectivity.",
+      "status": "Received",
+      "createdAt": "2026-12-02T11:57:42.543Z"
+    }
+  ]
 }

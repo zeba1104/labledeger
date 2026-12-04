@@ -132,5 +132,8 @@ export const api = {
   // Stats & Settings
   getStats: () => apiRequest('/stats'),
   getSettings: () => apiRequest('/stats/settings'),
-  updateSettings: (data) => apiRequest('/stats/settings', { method: 'PUT', body: JSON.stringify(data) })
+  updateSettings: (data) => apiRequest('/stats/settings', { method: 'PUT', body: JSON.stringify(data) }),
+
+  // Contact Us
+  submitContact: (data) => apiRequest('/contact', { method: 'POST', body: JSON.stringify(data) })
 };

@@ -16,6 +16,7 @@ let inMemoryData = {
   transfers: [],
   experiments: [],
   auditLogs: [],
+  contacts: [],
   settings: {
     idPrefix: 'LAB-',
     sampleTypes: ['Blood', 'Serum', 'Tissue', 'DNA', 'RNA', 'Cell Culture', 'Enzyme', 'Plasma', 'Saliva', 'Urine', 'Proteins'],
@@ -54,7 +55,7 @@ export async function loadFromAtlas() {
   try {
     if (isConnectedToAtlas && mongoose.connection.readyState === 1) {
       const db = mongoose.connection.db;
-      const collections = ['users', 'samples', 'storageNodes', 'transfers', 'experiments', 'auditLogs'];
+      const collections = ['users', 'samples', 'storageNodes', 'transfers', 'experiments', 'auditLogs', 'contacts'];
       for (const col of collections) {
         const docs = await db.collection(col).find({}).toArray();
         if (docs && docs.length > 0) {

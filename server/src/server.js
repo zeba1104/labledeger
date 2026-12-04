@@ -16,6 +16,7 @@ import experimentRoutes from './routes/experimentRoutes.js';
 import auditRoutes from './routes/auditRoutes.js';
 import statsRoutes from './routes/statsRoutes.js';
 import searchRoutes from './routes/searchRoutes.js';
+import contactRoutes from './routes/contactRoutes.js';
 import { initExpiryCron } from './services/expiryAlertService.js';
 import { ensureSampleQrCodes, appBaseUrl } from './services/qrService.js';
 
@@ -103,6 +104,7 @@ app.use('/api/experiments', experimentRoutes);
 app.use('/api/audit', auditRoutes);
 app.use('/api/stats', statsRoutes);
 app.use('/api/search', searchRoutes);
+app.use('/api/contact', contactRoutes);
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {

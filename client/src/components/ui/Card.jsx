@@ -37,7 +37,7 @@ export function CardHeader({ title, description, icon: Icon, iconTone = 'neutral
           </span>
         )}
         <div className="min-w-0">
-          <h3 className="text-[15px] font-semibold text-slate-900 truncate">{title}</h3>
+          <h3 className="font-display text-[15px] font-bold tracking-tight text-slate-900 truncate">{title}</h3>
           {description && <p className="text-xs text-slate-500 mt-0.5">{description}</p>}
         </div>
       </div>
@@ -49,15 +49,27 @@ export function CardHeader({ title, description, icon: Icon, iconTone = 'neutral
 /** Small metric card (label, big number, sub-text, optional progress bar). */
 export function StatCard({ label, value, sub, icon: Icon, onClick, bar, barTone = 'bg-brand-500', className = '' }) {
   return (
-    <Card padding="none" onClick={onClick} className={`p-4 sm:p-5 ${className}`}>
-      <div className="flex items-center justify-between text-slate-500">
-        <span className="text-[13px] font-medium">{label}</span>
-        {Icon && <Icon className="w-4 h-4 text-slate-400" aria-hidden="true" />}
+    <Card
+      padding="none"
+      onClick={onClick}
+      className={`group relative overflow-hidden p-4 sm:p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-200/80 motion-reduce:hover:translate-y-0 ${className}`}
+    >
+      <span
+        className="pointer-events-none absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-brand-600 to-rose-500 opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+        aria-hidden="true"
+      />
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold uppercase tracking-[0.06em] text-slate-500">{label}</span>
+        {Icon && (
+          <span className="w-8 h-8 rounded-lg bg-brand-50 border border-brand-100/80 text-brand-600 flex items-center justify-center group-hover:bg-brand-600 group-hover:text-white group-hover:border-brand-600 transition-colors flex-shrink-0">
+            <Icon className="w-4 h-4" aria-hidden="true" />
+          </span>
+        )}
       </div>
-      <div className="mt-2 text-[28px] leading-none font-semibold tracking-tight text-slate-900 tabular-nums">{value}</div>
-      {sub && <div className="mt-2 text-xs text-slate-500">{sub}</div>}
+      <div className="mt-2.5 font-display text-[30px] leading-none font-bold tracking-tight text-slate-900 tabular-nums">{value}</div>
+      {sub && <div className="mt-2 text-xs text-slate-500 font-medium">{sub}</div>}
       {typeof bar === 'number' && (
-        <div className="mt-3 h-1 rounded-full bg-slate-100 overflow-hidden">
+        <div className="mt-3 h-1.5 rounded-full bg-slate-100 overflow-hidden">
           <div className={`h-full rounded-full stage-progress-fill ${barTone}`} style={{ width: `${Math.max(0, Math.min(bar, 100))}%` }} />
         </div>
       )}
